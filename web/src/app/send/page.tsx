@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,37 @@ export default function SendPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [txHash, setTxHash] = useState<string | null>(null);
+  const [feeEstimate, setFeeEstimate] = useState<{
+    neoRemitCostUsd: string;
+    youSaved: { low: string; high: string };
+    traditionalCostRangeUsd: { low: string; high: string };
+    disclaimer: string;
+  } | null>(null);
+  const [feeLoading, setFeeLoading] = useState(false);
+
+  useEffect(() => {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
+      setFeeEstimate(null);
+      return;
+    }
+
+    const timeout = window.setTimeout(async () => {
+      setFeeLoading(true);
+      try {
+        const response = await fetch(
+          `/api/fees?amount=${encodeURIComponent(amount)}`,
+        );
+        if (response.ok) {
+          setFeeEstimate(await response.json());
+        } else {
+          setFeeEstimate(null);
+        }
+      } finally {
+        setFeeLoading(false);
+      }
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [amount]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -44,6 +75,27 @@ export default function SendPage() {
               <span className="flex items-center pr-4 text-sm font-semibold text-slate-500">USD</span>
             </div>
           </label>
+          {feeLoading && (
+            <p className="text-sm text-slate-400">Estimating fees...</p>
+          )}
+          {feeEstimate && (
+            <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
+              <p className="text-sm font-semibold text-slate-800">
+                You could save ${feeEstimate.youSaved.low}–$
+                {feeEstimate.youSaved.high}
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Estimated NeoRemit cost: ${feeEstimate.neoRemitCostUsd}
+                {" · "}
+                Traditional estimate: $
+                {feeEstimate.traditionalCostRangeUsd.low}–$
+                {feeEstimate.traditionalCostRangeUsd.high}
+              </p>
+              <p className="mt-2 text-[11px] leading-4 text-slate-400">
+                {feeEstimate.disclaimer}
+              </p>
+            </div>
+          )}
           <Button className="w-full" type="submit" disabled={loading}>{loading ? "Sending..." : "Send money"}</Button>
         </form>
         {txHash && <TechnicalDetails txHash={txHash} />}
