@@ -185,12 +185,6 @@ export default function DashboardPage() {
           {demoLoading ? "Adding..." : "Add demo money"}
         </Button>
       </div>
-      {loading && (
-        <div aria-label="Loading dashboard" className="space-y-5">
-          <Card className="h-44 animate-pulse bg-slate-100/70"><span /></Card>
-          <Card className="h-32 animate-pulse bg-slate-100/70"><span /></Card>
-        </div>
-      )}
       {error && <Card className="p-6 text-sm text-red-600">{error}</Card>}
       {!loading && !error && (
         <>
