@@ -51,29 +51,67 @@ export default function DashboardPage() {
     if (!window.localStorage.getItem("neoremit_onboarding_done")) {
       setOnboardingStep(1);
     }
-    Promise.all([
-      fetch("/api/balance"),
-      fetch("/api/transactions"),
-      fetch("/api/invoices"),
+
+    let cancelled = false;
+    const loadWithTimeout = async (url: string) => {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        return await fetch(url, { signal: controller.signal });
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    };
+
+    void Promise.all([
+      loadWithTimeout("/api/balance"),
+      loadWithTimeout("/api/transactions"),
+      loadWithTimeout("/api/invoices"),
     ])
       .then(async ([balanceResponse, transactionResponse, invoiceResponse]) => {
+        if (cancelled) return;
         if (
           balanceResponse.status === 401 ||
           transactionResponse.status === 401 ||
           invoiceResponse.status === 401
         ) {
-          window.location.href = "/login";
+          window.location.replace("/login");
           return;
         }
-        const balanceData = await balanceResponse.json();
-        const transactionData = await transactionResponse.json();
-        const invoiceData = await invoiceResponse.json();
-        setBalance(balanceData.balance ?? null);
+
+        const [balanceData, transactionData, invoiceData] =
+          await Promise.all([
+            balanceResponse.ok
+              ? balanceResponse.json()
+              : Promise.resolve({ balance: "0" }),
+            transactionResponse.ok
+              ? transactionResponse.json()
+              : Promise.resolve({ transactions: [] }),
+            invoiceResponse.ok
+              ? invoiceResponse.json()
+              : Promise.resolve({ invoices: [] }),
+          ]);
+
+        setBalance(balanceData.balance ?? "0");
         setTransactions(transactionData.transactions ?? []);
         setInvoices(invoiceData.invoices ?? []);
+        if (!balanceResponse.ok) {
+          setError("Balance is temporarily unavailable");
+        }
       })
-      .catch(() => setError("Unable to load your account"))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (!cancelled) {
+          setBalance("0");
+          setError("Unable to load your account");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   async function createInvoice(event: React.FormEvent) {
@@ -147,7 +185,12 @@ export default function DashboardPage() {
           {demoLoading ? "Adding..." : "Add demo money"}
         </Button>
       </div>
-      {loading && <Card className="p-6 text-sm text-slate-500">Loading your balance...</Card>}
+      {loading && (
+        <div aria-label="Loading dashboard" className="space-y-5">
+          <Card className="h-44 animate-pulse bg-slate-100/70"><span /></Card>
+          <Card className="h-32 animate-pulse bg-slate-100/70"><span /></Card>
+        </div>
+      )}
       {error && <Card className="p-6 text-sm text-red-600">{error}</Card>}
       {!loading && !error && (
         <>
