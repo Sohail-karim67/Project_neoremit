@@ -15,7 +15,6 @@ import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 
 import mockUsdcArtifact from "../../../contracts/artifacts/contracts/MockUSDC.sol/MockUSDC.json";
-import { prisma } from "./prisma";
 import { getUserWalletClient } from "./wallet-client";
 
 const RPC_URL =
@@ -155,12 +154,6 @@ export async function mintTo(
   );
 
   await waitForTransaction(txHash);
-  await prisma.reserveEntry.create({
-    data: {
-      delta: baseUnits.toString(),
-      reason: reserveRef,
-    },
-  });
   return txHash;
 }
 
