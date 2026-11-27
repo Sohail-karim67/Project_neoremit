@@ -1,0 +1,22 @@
+{
+  "name": "neoremit",
+  "private": true,
+  "workspaces": [
+    "contracts",
+    "web"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "npm run dev --workspace web",
+    "build": "npm run build --workspace web && npm run compile --workspace contracts",
+    "test": "npm run test --workspace contracts",
+    "typecheck": "npm run typecheck --workspace web && npm run typecheck --workspace contracts",
+    "db:generate": "npm run db:generate --workspace web",
+    "db:migrate": "npm run db:migrate --workspace web"
+  },
+  "overrides": {
+    "tmp": "^0.2.6"
+  }
+}
