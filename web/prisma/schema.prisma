@@ -8,6 +8,80 @@ datasource db {
 }
 
 model User {
+  id                 String        @id @default(cuid())
+  email              String        @unique
+  name               String
+  passwordHash       String
+  walletAddress      String        @unique
+  encryptedPrivateKey String
+  createdAt          DateTime      @default(now())
+  transactions       Transaction[] @relation("UserTransactions")
+  counterpartTransactions Transaction[] @relation("CounterpartyTransactions")
+  cashouts           Cashout[]
+  rules              Rule[]
+}
+
+model Transaction {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation("UserTransactions", fields: [userId], references: [id], onDelete: Cascade)
+  type          TransactionType
+  amount        String
+  fiatAmount    String?
+  fiatCurrency  String?
+  fxRate        String?
+  feeAmount     String?
+  txHash        String?
+  status        String
+  counterpartyId String?
+  counterparty  User?           @relation("CounterpartyTransactions", fields: [counterpartyId], references: [id])
+  createdAt     DateTime        @default(now())
+
+  @@index([userId])
+  @@index([counterpartyId])
+}
+
+model Cashout {
+  id                 String       @id @default(cuid())
+  userId             String
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  onchainId          String
+  bankName           String
+  accountNumberMasked String
+  status             String
+  createdAt          DateTime     @default(now())
+  completedAt        DateTime?
+
+  @@index([userId])
+  @@unique([onchainId])
+}
+
+model ReserveEntry {
   id        String   @id @default(cuid())
+  delta     String
+  reason    String
   createdAt DateTime @default(now())
+}
+
+model Rule {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type   RuleType
+  config String
+  active Boolean  @default(true)
+
+  @@index([userId])
+}
+
+enum TransactionType {
+  DEPOSIT
+  TRANSFER_OUT
+  TRANSFER_IN
+  CASHOUT
+}
+
+enum RuleType {
+  DAILY_LIMIT
+  SCHEDULED
 }
