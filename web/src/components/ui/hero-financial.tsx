@@ -1,6 +1,6 @@
 'use client'
 import React from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, ArrowLeftRight } from 'lucide-react'
 import { TimelineAnimation } from '@/components/ui/hero-financial-utils/timeline-animation'
 import { EcommerceDash } from '@/components/ui/hero-financial-utils/assets-index'
 import { useMediaQuery } from '@/components/ui/hero-financial-utils/use-media-query'
@@ -15,8 +15,6 @@ export const HeroFinancial = () => {
       ref={timelineRef}
       className="min-h-screen bg-[#f7f9fc] text-[#1e293b] relative overflow-hidden flex flex-col items-center"
     >
-      <div className="absolute inset-0 z-0 bg-[url('https://cdn.21st.dev/assets/mirror/f2/f2f40d6a9618bd458d2e195ccde0198a210e9700f51eb0e97976fcd984259b26.jpg')] bg-cover bg-center opacity-50" />
-
       <svg
         width="358"
         height="483"
@@ -132,26 +130,19 @@ export const HeroFinancial = () => {
           >
             <nav className="space-y-4 ">
               <div className="flex items-center gap-2 text-black">
-                <svg
-                  className="fill-black w-8 h-8"
-                  width="97"
-                  height="108"
-                  viewBox="0 0 97 108"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path d="M55.5 0C61.0005 0.00109895 64.5005 2.50586 64.5 7.5V17C64.5 24.5059 68.5005 27.5 81 27.5H88C94.0005 27.5059 96.5 29.5059 96.5 37.5V98.5C96.5 106.006 95.0005 107.5 88 107.5H41.5C36.5005 107.5 32 104.506 32 98.5V88C32 84.5 28.5 80 20.5 80H8.5C3 80 0 76.5 0 71.5V6.5C0.00048844 1.50586 2.50049 0.00585937 8.5 0H55.5ZM31 20C28.7909 20 27 21.7909 27 24V74C27 76.2091 28.7909 78 31 78H58C60.2091 78 62 76.2091 62 74V24C62 21.7909 60.2091 20 58 20H31Z" />
-                </svg>
-                <span>UI-Layouts</span>
+                <ArrowLeftRight className="h-7 w-7 text-blue-600" />
+                <span>YOUR_NAME</span>
               </div>
-              <a href="#" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">Our Service</a>
-              <a href="#" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">About Us</a>
-              <a href="#" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">Contact</a>
+              <a href="#" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">Home</a>
+              <a href="#how-it-works" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">How it works</a>
+              <a href="#fees" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">Fees</a>
+              <a href="#proof-of-reserves" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">Proof of reserves</a>
+              <a href="#pricing" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">Pricing</a>
             </nav>
           </MotionDrawer>
-          <button className="bg-neutral-900 text-white px-3 py-3 relative z-2 flex gap-1 items-center rounded-xl font-bold text-sm hover:bg-black transition shadow-[inset_2px_2px_5px_0px_rgba(0,0,0,0.5),inset_-2px_-2px_6px_1px_rgba(80,78,78,0.5)]">
+          <a href="/register" className="bg-neutral-900 text-white px-3 py-3 relative z-2 flex gap-1 items-center rounded-xl font-bold text-sm hover:bg-black transition shadow-[inset_2px_2px_5px_0px_rgba(0,0,0,0.5),inset_-2px_-2px_6px_1px_rgba(80,78,78,0.5)]">
             Get Started <ChevronRight size={20} />
-          </button>
+          </a>
         </div>
       )}
       {!isMobile && (
@@ -162,28 +153,19 @@ export const HeroFinancial = () => {
             className="bg-white/80 backdrop-blur-xl p-2 rounded-xl border border-white shadow-sm flex items-center justify-between"
           >
             <div className="flex items-center gap-2">
-              <svg
-                className="fill-black w-8 h-8"
-                width="97"
-                height="108"
-                viewBox="0 0 97 108"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path d="M55.5 0C61.0005 0.00109895 64.5005 2.50586 64.5 7.5V17C64.5 24.5059 68.5005 27.5 81 27.5H88C94.0005 27.5059 96.5 29.5059 96.5 37.5V98.5C96.5 106.006 95.0005 107.5 88 107.5H41.5C36.5005 107.5 32 104.506 32 98.5V88C32 84.5 28.5 80 20.5 80H8.5C3 80 0 76.5 0 71.5V6.5C0.00048844 1.50586 2.50049 0.00585937 8.5 0H55.5ZM31 20C28.7909 20 27 21.7909 27 24V74C27 76.2091 28.7909 78 31 78H58C60.2091 78 62 76.2091 62 74V24C62 21.7909 60.2091 20 58 20H31Z" />
-              </svg>
-              <span className="text-xl font-bold tracking-tight text-slate-900">UI-Layout</span>
+              <ArrowLeftRight className="h-8 w-8 text-blue-600" />
+              <span className="text-xl font-bold tracking-tight text-slate-900">YOUR_NAME</span>
             </div>
             <nav className="hidden md:flex items-center gap-10 text-sm font-semibold text-neutral-500">
               <a href="#" className="hover:text-[#3b82f6] transition">Home</a>
-              <a href="#" className="hover:text-[#3b82f6] transition">About Us</a>
-              <a href="#" className="hover:text-[#3b82f6] transition">Blog</a>
-              <a href="#" className="hover:text-[#3b82f6] transition">Pages</a>
-              <a href="#" className="hover:text-[#3b82f6] transition">Pricing</a>
+              <a href="#how-it-works" className="hover:text-[#3b82f6] transition">How it works</a>
+              <a href="#fees" className="hover:text-[#3b82f6] transition">Fees</a>
+              <a href="#proof-of-reserves" className="hover:text-[#3b82f6] transition">Proof of reserves</a>
+              <a href="#pricing" className="hover:text-[#3b82f6] transition">Pricing</a>
             </nav>
-            <button className="bg-neutral-900 text-white px-3 py-3 flex gap-1 items-center rounded-xl font-bold text-sm hover:bg-black transition shadow-[inset_2px_2px_5px_0px_rgba(0,0,0,0.5),inset_-2px_-2px_6px_1px_rgba(80,78,78,0.5)]">
+            <a href="/register" className="bg-neutral-900 text-white px-3 py-3 flex gap-1 items-center rounded-xl font-bold text-sm hover:bg-black transition shadow-[inset_2px_2px_5px_0px_rgba(0,0,0,0.5),inset_-2px_-2px_6px_1px_rgba(80,78,78,0.5)]">
               Get Started <ChevronRight size={20} />
-            </button>
+            </a>
           </TimelineAnimation>
         </header>
       )}
@@ -194,7 +176,7 @@ export const HeroFinancial = () => {
           className="bg-white w-fit mx-auto text-black px-1.5 py-1 rounded-full inline-flex items-center gap-2 shadow-lg shadow-blue-500/20 border-2 border-white"
         >
           <span className="bg-linear-to-br from-blue-500 to-blue-200 text-white px-2 py-0.5 rounded-full text-xs font-medium uppercase tracking-widest">New</span>
-          <span className="text-sm font-medium">Anouncing our latest product launch</span>
+          <span className="text-sm font-medium">Send money to Pakistan in seconds</span>
         </TimelineAnimation>
 
         <TimelineAnimation
@@ -203,7 +185,7 @@ export const HeroFinancial = () => {
           timelineRef={timelineRef}
           className="sm:text-6xl text-5xl md:text-8xl font-medium tracking-tight text-neutral-900 max-w-6xl"
         >
-          Make your financial <br /> operations seamless.
+          Send money home. <br /> Instantly.
         </TimelineAnimation>
 
         <TimelineAnimation
@@ -212,28 +194,23 @@ export const HeroFinancial = () => {
           timelineRef={timelineRef}
           className="text-xl md:text-2xl text-neutral-500 font-medium max-w-3xl mx-auto leading-relaxed px-4"
         >
-          Take control of your finances with Startive the next-generation
-          finance software built to simplify, automate, and elevate your
-          financial operations.
+          Move money to your family in Pakistan in seconds, with near-zero
+          fees. No crypto knowledge needed.
         </TimelineAnimation>
 
         <div className="flex gap-4 justify-center">
-          <TimelineAnimation
-            as="button"
-            animationNum={4}
-            timelineRef={timelineRef}
+          <a
+            href="/register"
             className="px-4 bg-linear-to-br from-blue-500 via-blue-400 to-blue-200 text-white text-xl rounded-lg shadow-sm transition py-2.5 border border-blue-300"
           >
             Get Started
-          </TimelineAnimation>
-          <TimelineAnimation
-            as="button"
-            animationNum={5}
-            timelineRef={timelineRef}
+          </a>
+          <a
+            href="#how-it-works"
             className="px-4 bg-linear-to-br from-neutral-50 via-neutral-100 to-neutral-300 text-black text-xl rounded-lg shadow-sm transition py-2.5 border border-neutral-300"
           >
-            Learn more
-          </TimelineAnimation>
+            See how it works
+          </a>
         </div>
       </div>
 
@@ -253,6 +230,9 @@ export const HeroFinancial = () => {
           />
         </TimelineAnimation>
       </div>
+      <p className="relative z-10 pb-8 text-sm text-neutral-500">
+        Simulation for hackathon demo. Testnet only.
+      </p>
     </section>
   )
 }
