@@ -15,6 +15,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 
 import mockUsdcArtifact from "../../../contracts/artifacts/contracts/MockUSDC.sol/MockUSDC.json";
+import cashoutVaultArtifact from "../../../contracts/artifacts/contracts/CashoutVault.sol/CashoutVault.json";
 import { getUserWalletClient } from "./wallet-client";
 
 const RPC_URL =
@@ -205,6 +206,91 @@ export async function transferFromUser(
   );
   await waitForTransaction(txHash);
   return txHash;
+}
+
+export async function requestCashoutFromUser(
+  userId: string,
+  amount: bigint | string,
+  bankDetailsHash: `0x${string}`,
+): Promise<{ txHash: `0x${string}`; onchainId: bigint }> {
+  const baseUnits = parseBaseUnits(amount);
+  const vaultAddress = process.env.CASHOUT_VAULT_ADDRESS;
+  if (!vaultAddress) {
+    throw new ChainOperationError(
+      "Cashout vault address is not configured (CASHOUT_VAULT_ADDRESS)",
+    );
+  }
+
+  let vault: Address;
+  try {
+    vault = getAddress(vaultAddress);
+  } catch {
+    throw new ChainOperationError("CASHOUT_VAULT_ADDRESS is invalid");
+  }
+
+  const userClient = await getUserWalletClient(userId);
+  const account = userClient.account;
+  if (!account) {
+    throw new ChainOperationError("User wallet account is unavailable");
+  }
+
+  const relayer = getWalletClient(getPrivateKey("RELAYER_PRIVATE_KEY"));
+  await ensureUserEthBalance(account.address, relayer);
+
+  const balance = await getBalance(account.address);
+  if (balance < baseUnits) {
+    throw new ChainOperationError("Insufficient mUSDC balance");
+  }
+
+  const approveHash = await withRetry("approveCashout", () =>
+    userClient.writeContract({
+      address: getUsdcAddress(),
+      abi: mockUsdcArtifact.abi,
+      functionName: "approve",
+      args: [vault, baseUnits],
+      chain: baseSepolia,
+      account,
+    }),
+  );
+  await waitForTransaction(approveHash);
+
+  const txHash = await withRetry("requestCashout", () =>
+    userClient.writeContract({
+      address: vault,
+      abi: cashoutVaultArtifact.abi,
+      functionName: "requestCashout",
+      args: [baseUnits, bankDetailsHash],
+      chain: baseSepolia,
+      account,
+    }),
+  );
+  await waitForTransaction(txHash);
+
+  const log = await publicClient.getContractEvents({
+    address: vault,
+    abi: cashoutVaultArtifact.abi,
+    eventName: "CashoutRequested",
+    fromBlock: "earliest",
+  }).then((events) =>
+    events
+      .filter((event) =>
+        (event as unknown as { transactionHash: `0x${string}` })
+          .transactionHash === txHash
+      )
+      .at(-1),
+  );
+  if (!log) {
+    throw new ChainOperationError(
+      "CashoutRequested event not found after request",
+    );
+  }
+
+  return {
+    txHash,
+    onchainId: (
+      log as unknown as { args: { id: bigint } }
+    ).args.id,
+  };
 }
 
 export async function encodeMockUsdcTransfer(
