@@ -131,7 +131,7 @@ export const HeroFinancial = () => {
             <nav className="space-y-4 ">
               <div className="flex items-center gap-2 text-black">
                 <ArrowLeftRight className="h-7 w-7 text-blue-600" />
-                <span>YOUR_NAME</span>
+                <span>NeoRemit</span>
               </div>
               <a href="#" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">Home</a>
               <a href="#how-it-works" className="block p-2 hover:bg-neutral-200 hover:text-black rounded-sm">How it works</a>
@@ -154,7 +154,7 @@ export const HeroFinancial = () => {
           >
             <div className="flex items-center gap-2">
               <ArrowLeftRight className="h-8 w-8 text-blue-600" />
-              <span className="text-xl font-bold tracking-tight text-slate-900">YOUR_NAME</span>
+              <span className="text-xl font-bold tracking-tight text-slate-900">NeoRemit</span>
             </div>
             <nav className="hidden md:flex items-center gap-10 text-sm font-semibold text-neutral-500">
               <a href="#" className="hover:text-[#3b82f6] transition">Home</a>
