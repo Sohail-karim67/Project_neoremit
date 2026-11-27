@@ -19,6 +19,26 @@ model User {
   counterpartTransactions Transaction[] @relation("CounterpartyTransactions")
   cashouts           Cashout[]
   rules              Rule[]
+  invoices           Invoice[]
+}
+
+model Invoice {
+  id          String        @id @default(cuid())
+  ownerId     String
+  owner       User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  amount      String
+  description String
+  status      InvoiceStatus @default(PENDING)
+  txHash      String?
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([ownerId])
+}
+
+enum InvoiceStatus {
+  PENDING
+  PAID
 }
 
 model Transaction {
