@@ -7,6 +7,7 @@ import {
   getSessionCookieOptions,
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { loginSchema } from "@/lib/validation";
 
 type LoginBody = {
   email?: unknown;
@@ -15,7 +16,14 @@ type LoginBody = {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as LoginBody;
+    const parsed = loginSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid login details" },
+        { status: 400 },
+      );
+    }
+    const body = parsed.data;
     const email =
       typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password =

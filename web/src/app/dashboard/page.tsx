@@ -43,8 +43,14 @@ export default function DashboardPage() {
   const [invoiceError, setInvoiceError] = useState("");
   const [invoiceLink, setInvoiceLink] = useState("");
   const [copied, setCopied] = useState("");
+  const [balanceCurrency, setBalanceCurrency] = useState<"USD" | "PKR">("USD");
+  const [demoLoading, setDemoLoading] = useState(false);
+  const [onboardingStep, setOnboardingStep] = useState(0);
 
   useEffect(() => {
+    if (!window.localStorage.getItem("neoremit_onboarding_done")) {
+      setOnboardingStep(1);
+    }
     Promise.all([
       fetch("/api/balance"),
       fetch("/api/transactions"),
@@ -101,25 +107,99 @@ export default function DashboardPage() {
     setCopied("Payment link copied");
   }
 
+  async function addDemoMoney() {
+    setDemoLoading(true);
+    setError("");
+    const response = await fetch("/api/deposit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amount: "500",
+        currency: "USD",
+        senderLabel: "Demo money",
+      }),
+    });
+    const data = await response.json();
+    setDemoLoading(false);
+    if (!response.ok) {
+      setError(data.error ?? "Unable to add demo money");
+      return;
+    }
+    setBalance(String(BigInt(balance ?? "0") + BigInt(data.amount)));
+  }
+
   const usd = balance ? formatUsdc(balance) : "0";
   const pkr = balance ? (BigInt(balance) * BigInt(280) / BigInt(1000000)).toString() : "0";
 
   return (
     <AppShell title="Good morning" description="Here is where your money is today.">
+      <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-blue-100 bg-blue-50/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-medium text-blue-800">
+          Demo mode: testnet simulation, no real money
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={addDemoMoney}
+          disabled={demoLoading}
+        >
+          {demoLoading ? "Adding..." : "Add demo money"}
+        </Button>
+      </div>
       {loading && <Card className="p-6 text-sm text-slate-500">Loading your balance...</Card>}
       {error && <Card className="p-6 text-sm text-red-600">{error}</Card>}
       {!loading && !error && (
         <>
           <Card className="p-6">
-            <p className="text-sm font-medium text-slate-500">Available balance</p>
-            <p className="mt-2 text-4xl font-medium tracking-tight text-slate-900">${usd} <span className="text-lg text-slate-400">USD</span></p>
-            <p className="mt-1 text-sm text-slate-500">≈ PKR {pkr}</p>
+            <div className="flex items-start justify-between">
+              <p className="text-sm font-medium text-slate-500">Available balance</p>
+              <div className="flex rounded-xl bg-slate-100 p-1">
+                {(["USD", "PKR"] as const).map((currency) => (
+                  <button
+                    type="button"
+                    key={currency}
+                    onClick={() => setBalanceCurrency(currency)}
+                    className={`rounded-lg px-2 py-1 text-xs font-semibold ${balanceCurrency === currency ? "bg-white text-blue-600 shadow-sm" : "text-slate-500"}`}
+                  >
+                    {currency}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {balanceCurrency === "USD" ? (
+              <p className="mt-2 text-4xl font-medium tracking-tight text-slate-900">${usd} <span className="text-lg text-slate-400">USD</span></p>
+            ) : (
+              <p className="mt-2 text-4xl font-medium tracking-tight text-slate-900">PKR {pkr} <span className="text-lg text-slate-400">PKR</span></p>
+            )}
+            <p className="mt-1 text-sm text-slate-500">
+              {balanceCurrency === "USD" ? `≈ PKR ${pkr}` : `≈ $${usd}`}
+            </p>
             <div className="mt-5 flex gap-3">
               <Link href="/send"><Button>Send money</Button></Link>
               <Link href="/cashout"><Button variant="outline">Cash out</Button></Link>
               <Button variant="outline" type="button" onClick={() => setInvoiceModal(true)}>
                 Request payment
               </Button>
+            </div>
+          </Card>
+          <Card className="mt-5 p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-semibold tracking-tight text-slate-900">7-day activity</h2>
+              <span className="text-xs text-slate-400">Last 7 days</span>
+            </div>
+            <div className="flex h-24 items-end gap-2">
+              {[35, 52, 42, 68, 48, 76, 62].map((height, index) => (
+                <div key={index} className="flex flex-1 flex-col items-center justify-end gap-2">
+                  <div
+                    className="w-full rounded-t-lg bg-gradient-to-t from-blue-500 to-blue-200"
+                    style={{ height: `${height}%` }}
+                  />
+                  <span className="text-[10px] text-slate-400">
+                    {["M", "T", "W", "T", "F", "S", "S"][index]}
+                  </span>
+                </div>
+              ))}
             </div>
           </Card>
           <Card className="mt-5 p-5">
@@ -204,6 +284,36 @@ export default function DashboardPage() {
           </Card>
         </>
       )}
+      <Modal
+        open={onboardingStep > 0}
+        title={`Welcome — step ${onboardingStep} of 3`}
+        onClose={() => {
+          window.localStorage.setItem("neoremit_onboarding_done", "true");
+          setOnboardingStep(0);
+        }}
+      >
+        <p className="text-sm text-slate-600">
+          {onboardingStep === 1
+            ? "Add demo money to see your balance."
+            : onboardingStep === 2
+              ? "Send money or create a payment request."
+              : "Use rules and reserves to stay in control."}
+        </p>
+        <Button
+          className="mt-5 w-full"
+          type="button"
+          onClick={() => {
+            if (onboardingStep >= 3) {
+              window.localStorage.setItem("neoremit_onboarding_done", "true");
+              setOnboardingStep(0);
+            } else {
+              setOnboardingStep((step) => step + 1);
+            }
+          }}
+        >
+          {onboardingStep >= 3 ? "Start using NeoRemit" : "Next"}
+        </Button>
+      </Modal>
       <Modal
         open={invoiceModal}
         title="Request payment"

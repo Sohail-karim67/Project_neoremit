@@ -4,6 +4,7 @@ import { getAddress, isAddress } from "viem";
 import { getSessionUserId } from "@/lib/auth";
 import { getBalance, transferFromUser } from "@/lib/chain";
 import { prisma } from "@/lib/prisma";
+import { transferSchema } from "@/lib/validation";
 
 type TransferBody = {
   recipient?: unknown;
@@ -124,7 +125,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as TransferBody;
+    const parsed = transferSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid transfer" },
+        { status: 400 },
+      );
+    }
+    const body = parsed.data;
     const recipient =
       typeof body.recipient === "string" ? body.recipient.trim() : "";
     if (!recipient) {

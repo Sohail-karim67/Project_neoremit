@@ -9,6 +9,7 @@ import {
 } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { encryptPrivateKey } from "@/lib/wallet-encryption";
+import { registerSchema } from "@/lib/validation";
 
 type RegisterBody = {
   email?: unknown;
@@ -18,7 +19,14 @@ type RegisterBody = {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as RegisterBody;
+    const parsed = registerSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid registration details" },
+        { status: 400 },
+      );
+    }
+    const body = parsed.data;
     const email =
       typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const name = typeof body.name === "string" ? body.name.trim() : "";

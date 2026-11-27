@@ -9,7 +9,10 @@ import {
   SlidersHorizontal,
   ChartNoAxesCombined,
   ShieldCheck,
+  History,
 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 const links = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -21,6 +24,32 @@ const links = [
 ];
 
 export function Navbar() {
+  const router = useRouter();
+  const [initials, setInitials] = useState("");
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        const name = String(data.user?.name ?? "");
+        setInitials(
+          name
+            .split(" ")
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part: string) => part[0]?.toUpperCase())
+            .join(""),
+        );
+      })
+      .catch(() => {});
+  }, []);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+  }
+
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-white/70 bg-[#f7f9fc]/85 px-4 backdrop-blur-xl">
@@ -36,11 +65,33 @@ export function Navbar() {
               </Link>
             ))}
           </nav>
+          <div className="flex items-center gap-2">
+            {initials && (
+              <span
+                aria-label="User avatar"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-xs font-bold text-blue-700"
+              >
+                {initials}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-white focus:outline-none focus:ring-4 focus:ring-blue-100"
+            >
+              Log out
+            </button>
+          </div>
         </div>
       </header>
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 px-2 backdrop-blur-xl md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-6">
-          {links.map(({ href, label, icon: Icon }) => (
+        <div className="mx-auto grid max-w-lg grid-cols-4">
+          {[
+            { href: "/dashboard", label: "Home", icon: LayoutDashboard },
+            { href: "/send", label: "Send", icon: Send },
+            { href: "/cashout", label: "Cash out", icon: Landmark },
+            { href: "/insights", label: "History", icon: History },
+          ].map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href} className="flex min-w-0 flex-col items-center gap-1 px-1 py-2 text-[10px] font-medium text-slate-500">
               <Icon className="h-5 w-5" />
               <span className="truncate">{label}</span>

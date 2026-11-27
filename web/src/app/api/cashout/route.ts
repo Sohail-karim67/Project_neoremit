@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { requestCashoutFromUser } from "@/lib/chain";
 import { prisma } from "@/lib/prisma";
+import { cashoutSchema } from "@/lib/validation";
 
 type CashoutBody = {
   amount?: unknown;
@@ -58,7 +59,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as CashoutBody;
+    const parsed = cashoutSchema.safeParse(await request.json());
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid cashout" },
+        { status: 400 },
+      );
+    }
+    const body = parsed.data;
     const bankName =
       typeof body.bankName === "string" ? body.bankName.trim() : "";
     const accountNumber =
