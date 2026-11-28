@@ -27,7 +27,7 @@ NeoRemit demonstrates a faster remittance experience:
 ```mermaid
 flowchart LR
     Sender[Sender / Dubai Employer] -->|Simulated deposit| Web[Next.js App]
-    Web --> DB[(SQLite / Prisma)]
+    Web --> DB[(PostgreSQL / Prisma)]
     Web --> Auth[JWT Session & Custodial Wallet]
     Web --> Issuer[Backend Issuer Account]
     Issuer -->|Mint 6-decimal Mock USDC| Chain[Base Sepolia]
@@ -56,7 +56,7 @@ that real bank deposits or genuine assets back the testnet token.
 
 | Area | In this demo |
 |---|---|
-| Web app and API | Real Next.js and SQLite/Prisma implementation |
+| Web app and API | Real Next.js and PostgreSQL/Prisma implementation |
 | Authentication | Real bcrypt passwords and signed HTTP-only JWT session cookies |
 | Custodial wallet | Real generated Ethereum keys, AES-encrypted locally |
 | Token and transfer contracts | Real Solidity contracts deployed on Base Sepolia |

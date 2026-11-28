@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
+import { processCashoutIfDue } from "@/lib/cashout-processor";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(
@@ -13,7 +14,7 @@ export async function GET(
   }
 
   const { id } = await context.params;
-  const cashout = await prisma.cashout.findFirst({
+  let cashout = await prisma.cashout.findFirst({
     where: { id, userId },
   });
   if (!cashout) {
@@ -22,6 +23,17 @@ export async function GET(
       { status: 404 },
     );
   }
+
+  try {
+    await processCashoutIfDue(cashout.id, userId);
+  } catch (error) {
+    console.error("Cashout processing failed", error);
+    return NextResponse.json(
+      { error: "Cashout processing is temporarily unavailable" },
+      { status: 502 },
+    );
+  }
+  cashout = await prisma.cashout.findUniqueOrThrow({ where: { id } });
 
   return NextResponse.json({
     id: cashout.id,

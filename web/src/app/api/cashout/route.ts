@@ -104,6 +104,7 @@ export async function POST(request: NextRequest) {
         onchainId: onchainId.toString(),
         bankName,
         accountNumberMasked: maskAccountNumber(accountNumber),
+        requestTxHash: txHash,
         status: "PENDING",
       },
     });

@@ -67,6 +67,7 @@ export default function DashboardPage() {
       loadWithTimeout("/api/balance"),
       loadWithTimeout("/api/transactions"),
       loadWithTimeout("/api/invoices"),
+      loadWithTimeout("/api/rules"),
     ])
       .then(async ([balanceResponse, transactionResponse, invoiceResponse]) => {
         if (cancelled) return;

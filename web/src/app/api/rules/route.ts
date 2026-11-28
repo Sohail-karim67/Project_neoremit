@@ -2,17 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { runDueScheduledRules } from "@/lib/scheduled-rules";
 
 export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const scheduledRuns = await runDueScheduledRules(userId);
   const rules = await prisma.rule.findMany({
     where: { userId },
     orderBy: { id: "asc" },
   });
-  return NextResponse.json({ rules });
+  return NextResponse.json({ rules, scheduledRuns });
 }
 
 export async function POST(request: NextRequest) {
