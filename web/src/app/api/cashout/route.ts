@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
 import { requestCashoutFromUser } from "@/lib/chain";
+import { getExplorerTxUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
 import { cashoutSchema } from "@/lib/validation";
 
@@ -125,7 +126,7 @@ export async function POST(request: NextRequest) {
         status: cashout.status,
         amount: amount.toString(),
         txHash,
-        basescanUrl: `https://sepolia.basescan.org/tx/${txHash}`,
+        explorerUrl: getExplorerTxUrl(txHash),
       },
       { status: 201 },
     );

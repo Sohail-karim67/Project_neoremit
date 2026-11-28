@@ -2,8 +2,8 @@ import "server-only";
 
 import { createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { baseSepolia } from "viem/chains";
 
+import { configuredChain, rpcUrl } from "@/lib/network";
 import { prisma } from "./prisma";
 import { decryptPrivateKey } from "./wallet-encryption";
 
@@ -27,9 +27,7 @@ export async function getUserWalletClient(userId: string) {
 
   return createWalletClient({
     account,
-    chain: baseSepolia,
-    transport: http(
-      process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC ?? "https://sepolia.base.org",
-    ),
+    chain: configuredChain,
+    transport: http(rpcUrl),
   });
 }

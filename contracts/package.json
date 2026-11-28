@@ -2,7 +2,9 @@
   "name": "@neoremit/contracts",
   "private": true,
   "scripts": {
+    "node": "node scripts/start-node.mjs",
     "compile": "hardhat compile",
+    "deploy:local": "npx hardhat run scripts/deploy.ts --network localhost",
     "test": "hardhat test",
     "typecheck": "tsc --noEmit"
   },

@@ -2,8 +2,8 @@
 
 > **Simulation notice:** NeoRemit is a hackathon demonstration, not a real
 > money service or a claim of available customer funds. Deposits, remittances,
-> PKR bank payouts, and reserve balances are simulated. The Base Sepolia
-> blockchain interactions are testnet transactions only.
+> PKR bank payouts, and reserve balances are simulated. Local development uses
+> Hardhat; Base Sepolia is available as an optional test network.
 
 ## Problem
 
@@ -30,11 +30,11 @@ flowchart LR
     Web --> DB[(PostgreSQL / Prisma)]
     Web --> Auth[JWT Session & Custodial Wallet]
     Web --> Issuer[Backend Issuer Account]
-    Issuer -->|Mint 6-decimal Mock USDC| Chain[Base Sepolia]
+    Issuer -->|Mint 6-decimal Mock USDC| Chain[Local Hardhat / optional Base Sepolia]
     Chain --> Vault[Cashout Vault]
     Web -->|Transfer| Recipient[Recipient / Pakistan]
     Recipient -->|Cash-out request| Vault
-    Vault --> Operator[Operator Script]
+    Vault --> Operator[Cash-out status poll]
     Operator -->|Simulate PKR payout| Bank[Mock Pakistani Bank]
     Operator -->|Complete & burn USDC| Chain
 ```
@@ -59,11 +59,11 @@ that real bank deposits or genuine assets back the testnet token.
 | Web app and API | Real Next.js and PostgreSQL/Prisma implementation |
 | Authentication | Real bcrypt passwords and signed HTTP-only JWT session cookies |
 | Custodial wallet | Real generated Ethereum keys, AES-encrypted locally |
-| Token and transfer contracts | Real Solidity contracts deployed on Base Sepolia |
+| Token and transfer contracts | Local Hardhat by default; optional Base Sepolia testnet |
 | Bank deposit | Simulated |
 | FX price | Optional live fetch, with fixed 280 PKR/USD fallback |
 | PKR payout | Simulated HBL/Meezan/UBL-style bank processing |
-| Gas and network | Real Base Sepolia testnet gas behavior |
+| Gas and network | Local test chain by default; Base Sepolia testnet when configured |
 | Reserve backing | Simulated accounting only |
 
 ## Setup
@@ -78,24 +78,41 @@ Install and configure:
 ```bash
 npm install
 cp web/.env.example web/.env
-cp contracts/.env.example contracts/.env
 ```
 
-Set at least `DATABASE_URL`, `JWT_SECRET`, `WALLET_ENC_KEY`, and the relevant
-RPC, contract, issuer, relayer, and operator variables.
+Set `DATABASE_URL` to a local PostgreSQL database and provide `JWT_SECRET` and
+`WALLET_ENC_KEY` in `web/.env`. The local workflow writes the chain settings,
+contract addresses, and test-role keys there. Hardhat account #0's deployer key
+is saved to the ignored `contracts/.env` file when the node starts. These are
+local-only test keys; never reuse them on a public network.
 
-Run migrations and generate the Prisma client:
+Start the complete local stack:
 
 ```bash
-npm run db:migrate --workspace web
-npm run db:generate --workspace web
+npm run local
 ```
 
-Start the web app:
+This runs in order: start the Hardhat node, deploy `MockUSDC` and
+`CashoutVault` with issuer/operator/burn permissions, sync their ABIs, apply
+database migrations, then start the web app. Press Ctrl+C to stop the node and
+web app together. The node wrapper redacts Hardhat's private-key output.
+
+To run the steps manually, keep the node running in one terminal and execute
+the remaining commands from another:
 
 ```bash
-npm run dev
+npm run node --workspace @neoremit/contracts
+npm run deploy:local --workspace @neoremit/contracts
+npm run contracts:sync --workspace @neoremit/web
+npm run db:deploy --workspace @neoremit/web
+npm run dev --workspace @neoremit/web
 ```
+
+To use Base Sepolia, configure `CHAIN_ID=84532`, `RPC_URL`,
+`EXPLORER_URL=https://sepolia.basescan.org`, deployed contract addresses, and
+the issuer/operator/relayer keys in `web/.env`. Configure `BASE_SEPOLIA_RPC`
+and `DEPLOYER_PRIVATE_KEY` in `contracts/.env` before deploying. Keep all
+private keys in ignored `.env` files.
 
 Compile and test contracts:
 

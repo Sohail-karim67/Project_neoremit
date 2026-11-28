@@ -12,21 +12,23 @@ import {
   type WalletClient,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { baseSepolia } from "viem/chains";
 
-import mockUsdcArtifact from "@/generated/contracts/MockUSDC.json";
-import cashoutVaultArtifact from "@/generated/contracts/CashoutVault.json";
+import mockUsdcArtifact from "@/contracts/MockUSDC.json";
+import cashoutVaultArtifact from "@/contracts/CashoutVault.json";
+import {
+  CONTRACTS_NOT_CONFIGURED_MESSAGE,
+  getConfiguredContractAddress,
+} from "@/lib/contract-address";
+import { configuredChain, rpcUrl } from "@/lib/network";
 import { getUserWalletClient } from "./wallet-client";
 
-const RPC_URL =
-  process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC ?? "https://sepolia.base.org";
 const TRANSFER_FEE_BUFFER_WEI = parseEther("0.0001");
 const RELAYER_FUND_WEI = parseEther("0.001");
 const MAX_RETRIES = 3;
 
 export const publicClient = createPublicClient({
-  chain: baseSepolia,
-  transport: http(RPC_URL),
+  chain: configuredChain,
+  transport: http(rpcUrl),
 });
 
 export class ChainOperationError extends Error {
@@ -37,16 +39,12 @@ export class ChainOperationError extends Error {
 }
 
 function getUsdcAddress(): Address {
-  const address = process.env.MOCK_USDC_ADDRESS;
-  if (!address) {
-    throw new ChainOperationError(
-      "MockUSDC contract address is not configured (MOCK_USDC_ADDRESS)",
-    );
-  }
   try {
-    return getAddress(address);
-  } catch {
-    throw new ChainOperationError("MOCK_USDC_ADDRESS is invalid");
+    return getConfiguredContractAddress(process.env.MOCK_USDC_ADDRESS);
+  } catch (error) {
+    throw new ChainOperationError(CONTRACTS_NOT_CONFIGURED_MESSAGE, {
+      cause: error,
+    });
   }
 }
 
@@ -63,8 +61,8 @@ function getPrivateKey(
 function getWalletClient(privateKey: `0x${string}`): WalletClient {
   return createWalletClient({
     account: privateKeyToAccount(privateKey),
-    chain: baseSepolia,
-    transport: http(RPC_URL),
+    chain: configuredChain,
+    transport: http(rpcUrl),
   });
 }
 
@@ -108,7 +106,7 @@ async function waitForTransaction(txHash: `0x${string}`): Promise<void> {
   });
   if (receipt.status !== "success") {
     throw new ChainOperationError(
-      `Transaction reverted on Base Sepolia: ${txHash}`,
+      `Transaction reverted on chain ${configuredChain.id}: ${txHash}`,
     );
   }
 }
@@ -149,7 +147,7 @@ export async function mintTo(
       abi: mockUsdcArtifact.abi,
       functionName: "mint",
       args: [recipient, baseUnits],
-      chain: baseSepolia,
+      chain: configuredChain,
       account: issuer.account!,
     }),
   );
@@ -172,7 +170,7 @@ async function ensureUserEthBalance(
     relayer.sendTransaction({
       to: address,
       value: RELAYER_FUND_WEI,
-      chain: baseSepolia,
+      chain: configuredChain,
       account: relayer.account!,
     }),
   ).then(waitForTransaction);
@@ -200,7 +198,7 @@ export async function transferFromUser(
       abi: mockUsdcArtifact.abi,
       functionName: "transfer",
       args: [recipient, baseUnits],
-      chain: baseSepolia,
+      chain: configuredChain,
       account,
     }),
   );
@@ -214,18 +212,15 @@ export async function requestCashoutFromUser(
   bankDetailsHash: `0x${string}`,
 ): Promise<{ txHash: `0x${string}`; onchainId: bigint }> {
   const baseUnits = parseBaseUnits(amount);
-  const vaultAddress = process.env.CASHOUT_VAULT_ADDRESS;
-  if (!vaultAddress) {
-    throw new ChainOperationError(
-      "Cashout vault address is not configured (CASHOUT_VAULT_ADDRESS)",
-    );
-  }
-
   let vault: Address;
   try {
-    vault = getAddress(vaultAddress);
-  } catch {
-    throw new ChainOperationError("CASHOUT_VAULT_ADDRESS is invalid");
+    vault = getConfiguredContractAddress(
+      process.env.CASHOUT_VAULT_ADDRESS,
+    );
+  } catch (error) {
+    throw new ChainOperationError(CONTRACTS_NOT_CONFIGURED_MESSAGE, {
+      cause: error,
+    });
   }
 
   const userClient = await getUserWalletClient(userId);
@@ -248,7 +243,7 @@ export async function requestCashoutFromUser(
       abi: mockUsdcArtifact.abi,
       functionName: "approve",
       args: [vault, baseUnits],
-      chain: baseSepolia,
+      chain: configuredChain,
       account,
     }),
   );
@@ -260,7 +255,7 @@ export async function requestCashoutFromUser(
       abi: cashoutVaultArtifact.abi,
       functionName: "requestCashout",
       args: [baseUnits, bankDetailsHash],
-      chain: baseSepolia,
+      chain: configuredChain,
       account,
     }),
   );
@@ -305,7 +300,7 @@ export async function encodeMockUsdcTransfer(
 }
 
 export const chainDefaults = {
-  chain: baseSepolia,
-  rpcUrl: RPC_URL,
+  chain: configuredChain,
+  rpcUrl,
   feeBuffer: formatEther(TRANSFER_FEE_BUFFER_WEI),
 };

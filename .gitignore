@@ -3,6 +3,7 @@
 !.env.example
 node_modules/
 .next/
+/web/.next-local/
 *.db
 *.db-*
 *.sqlite
@@ -14,7 +15,6 @@ typechain-types/
 coverage/
 .DS_Store
 *.log
-/web/src/generated/contracts/
 /prisma/*.db
 /prisma/*.sqlite
 /prisma/*.sqlite3

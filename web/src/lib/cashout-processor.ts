@@ -1,33 +1,33 @@
 import "server-only";
 
-import cashoutVaultArtifact from "@/generated/contracts/CashoutVault.json";
-import { createPublicClient, createWalletClient, getAddress, http } from "viem";
+import cashoutVaultArtifact from "@/contracts/CashoutVault.json";
+import { createPublicClient, createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { baseSepolia } from "viem/chains";
 
+import {
+  getConfiguredContractAddress,
+} from "@/lib/contract-address";
+import { configuredChain, rpcUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
 
 const PROCESS_AFTER_MS = 10_000;
 
 function getCashoutClients() {
-  const rpcUrl =
-    process.env.NEXT_PUBLIC_BASE_SEPOLIA_RPC ?? "https://sepolia.base.org";
   const rawVaultAddress = process.env.CASHOUT_VAULT_ADDRESS;
+  const vaultAddress = getConfiguredContractAddress(rawVaultAddress);
   const operatorKey = process.env.OPERATOR_PRIVATE_KEY;
-  if (!rawVaultAddress) throw new Error("CASHOUT_VAULT_ADDRESS is not configured");
   if (!/^0x[0-9a-fA-F]{64}$/.test(operatorKey ?? "")) {
     throw new Error("OPERATOR_PRIVATE_KEY is not configured with a valid key");
   }
 
-  const vaultAddress = getAddress(rawVaultAddress);
   const account = privateKeyToAccount(operatorKey as `0x${string}`);
   const publicClient = createPublicClient({
-    chain: baseSepolia,
+    chain: configuredChain,
     transport: http(rpcUrl),
   });
   const operator = createWalletClient({
     account,
-    chain: baseSepolia,
+    chain: configuredChain,
     transport: http(rpcUrl),
   });
   return { vaultAddress, account, publicClient, operator };
@@ -135,7 +135,7 @@ export async function processCashoutIfDue(
         abi: cashoutVaultArtifact.abi,
         functionName: "completeCashout",
         args: [BigInt(cashout.onchainId)],
-        chain: baseSepolia,
+        chain: configuredChain,
         account: clients.account,
       });
     } catch (error) {

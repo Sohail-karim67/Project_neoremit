@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { mintTo } from "@/lib/chain";
 import { quoteDeposit, type FiatCurrency } from "@/lib/fx";
+import { getExplorerTxUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
 
 type DepositBody = {
@@ -95,9 +96,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         txHash,
-        basescanUrl: txHash
-          ? `https://sepolia.basescan.org/tx/${txHash}`
-          : null,
+        explorerUrl: txHash ? getExplorerTxUrl(txHash) : null,
         amount: quote.netUsdcBaseUnits.toString(),
         fiatAmount: (quote.grossFiatMinor / BigInt(100)).toString(),
         fiatCurrency: currency,

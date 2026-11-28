@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
+import { getExplorerTxUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
 
 function formatUsdc(baseUnits: string): string {
@@ -55,8 +56,8 @@ export async function GET() {
           ? null
           : formatUsdc(transaction.feeAmount),
       txHash: transaction.txHash,
-      basescanUrl: transaction.txHash
-        ? `https://sepolia.basescan.org/tx/${transaction.txHash}`
+      explorerUrl: transaction.txHash
+        ? getExplorerTxUrl(transaction.txHash)
         : null,
       status: transaction.status,
       counterparty: transaction.counterparty,

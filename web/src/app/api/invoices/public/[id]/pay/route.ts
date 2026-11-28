@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { mintTo } from "@/lib/chain";
 import { quoteDeposit } from "@/lib/fx";
+import { getExplorerTxUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(
@@ -100,7 +101,7 @@ export async function POST(
         status: "PAID",
         txHash,
       },
-      basescanUrl: `https://sepolia.basescan.org/tx/${txHash}`,
+      explorerUrl: getExplorerTxUrl(txHash),
     });
   } catch (error) {
     return NextResponse.json(
