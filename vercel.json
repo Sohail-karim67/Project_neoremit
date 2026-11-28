@@ -1,4 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "npm run compile --workspace=@neoremit/contracts && npm run build --workspace=@neoremit/web"
+  "installCommand": "npm ci --include=dev",
+  "buildCommand": "npm run build"
 }
