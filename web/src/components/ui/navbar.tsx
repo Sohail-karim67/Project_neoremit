@@ -10,6 +10,8 @@ import {
   ChartNoAxesCombined,
   ShieldCheck,
   History,
+  MoreHorizontal,
+  Settings,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -21,11 +23,19 @@ const links = [
   { href: "/rules", label: "Rules", icon: SlidersHorizontal },
   { href: "/insights", label: "Insights", icon: ChartNoAxesCombined },
   { href: "/reserves", label: "Reserves", icon: ShieldCheck },
+  { href: "/settings", label: "Settings", icon: Settings },
+];
+const moreLinks = [
+  { href: "/rules", label: "Rules", icon: SlidersHorizontal },
+  { href: "/reserves", label: "Reserves", icon: ShieldCheck },
+  { href: "/insights", label: "Insights", icon: ChartNoAxesCombined },
+  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function Navbar() {
   const router = useRouter();
   const [initials, setInitials] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -84,8 +94,28 @@ export function Navbar() {
           </div>
         </div>
       </header>
+      {moreOpen && (
+        <div
+          id="mobile-more-menu"
+          className="fixed bottom-[4.5rem] left-2 right-2 z-50 mx-auto max-w-lg rounded-2xl border border-slate-200 bg-white p-3 shadow-xl md:hidden"
+        >
+          <div className="grid grid-cols-2 gap-2">
+            {moreLinks.map(({ href, label, icon: Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-slate-700 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <Icon className="h-5 w-5" />
+                {label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white/95 px-2 backdrop-blur-xl md:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-4">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
           {[
             { href: "/dashboard", label: "Home", icon: LayoutDashboard },
             { href: "/send", label: "Send", icon: Send },
@@ -97,6 +127,16 @@ export function Navbar() {
               <span className="truncate">{label}</span>
             </Link>
           ))}
+          <button
+            type="button"
+            aria-controls="mobile-more-menu"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((open) => !open)}
+            className={`flex min-w-0 flex-col items-center gap-1 px-1 py-2 text-[10px] font-medium ${moreOpen ? "text-blue-600" : "text-slate-500"}`}
+          >
+            <MoreHorizontal className="h-5 w-5" />
+            <span>More</span>
+          </button>
         </div>
       </nav>
     </>

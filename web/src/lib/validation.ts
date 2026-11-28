@@ -23,5 +23,5 @@ export const cashoutSchema = z.object({
     .string()
     .trim()
     .regex(/^PK\d{2}[A-Z]{4}\d{16}$/, "Invalid Pakistani IBAN"),
-  accountTitle: z.string().trim().min(2).max(80).optional(),
+  accountTitle: z.string().trim().min(2).max(80),
 });

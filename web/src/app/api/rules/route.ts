@@ -31,15 +31,49 @@ export async function POST(request: NextRequest) {
   if (body.type !== "DAILY_LIMIT" && body.type !== "SCHEDULED") {
     return NextResponse.json({ error: "Invalid rule type" }, { status: 400 });
   }
-  if (typeof body.config !== "object" || body.config === null) {
+  if (
+    typeof body.config !== "object" ||
+    body.config === null ||
+    Array.isArray(body.config)
+  ) {
     return NextResponse.json({ error: "Invalid rule config" }, { status: 400 });
+  }
+
+  const config = body.config as Record<string, unknown>;
+  if (body.type === "DAILY_LIMIT") {
+    const rawLimit = config.limit;
+    if (
+      typeof rawLimit !== "string" ||
+      !/^[1-9]\d*$/.test(rawLimit)
+    ) {
+      return NextResponse.json(
+        { error: "Daily limit must be a positive amount in base units" },
+        { status: 400 },
+      );
+    }
+
+    const rule = await prisma.rule.upsert({
+      where: { dailyLimitKey: userId },
+      create: {
+        userId,
+        type: body.type,
+        config: JSON.stringify(config),
+        active: body.active !== false,
+        dailyLimitKey: userId,
+      },
+      update: {
+        config: JSON.stringify(config),
+        active: body.active !== false,
+      },
+    });
+    return NextResponse.json({ rule });
   }
 
   const rule = await prisma.rule.create({
     data: {
       userId,
       type: body.type,
-      config: JSON.stringify(body.config),
+      config: JSON.stringify(config),
       active: body.active !== false,
     },
   });

@@ -8,8 +8,30 @@ import MotionDrawer from '@/components/ui/hero-financial-utils/motion-drawer'
 export const HeroFinancial = () => {
   const timelineRef = React.useRef<HTMLDivElement>(null)
   const isMobile = useMediaQuery('(max-width: 768px)')
+  const [sendAmount, setSendAmount] = React.useState('200')
+  const [fxRate, setFxRate] = React.useState(280)
+
+  React.useEffect(() => {
+    fetch('/api/fx-rate')
+      .then(async (response) => {
+        if (!response.ok) return
+        const data = await response.json()
+        const rate = Number(data.fxRate)
+        if (Number.isFinite(rate) && rate > 0) setFxRate(rate)
+      })
+      .catch(() => {})
+  }, [])
+
+  const numericAmount = Number(sendAmount)
+  const validAmount = Number.isFinite(numericAmount) && numericAmount > 0
+    ? numericAmount
+    : 0
+  const fee = validAmount * 0.01
+  const pkrReceived = Math.max(0, Math.round((validAmount - fee) * fxRate))
+  const formattedPkr = new Intl.NumberFormat('en-PK').format(pkrReceived)
 
   return (
+    <main>
     <section
       ref={timelineRef}
       className="min-h-screen bg-[#f7f9fc] text-[#1e293b] relative overflow-hidden flex flex-col items-center"
@@ -169,14 +191,9 @@ export const HeroFinancial = () => {
         </header>
       )}
       <div className="relative z-10 text-center pt-24 pb-16 px-4 flex flex-col gap-6">
-        <TimelineAnimation
-          as="h1"
-          animationNum={2}
-          timelineRef={timelineRef}
-          className="sm:text-6xl text-5xl md:text-8xl font-medium tracking-tight text-neutral-900 max-w-6xl"
-        >
+        <h1 className="sm:text-6xl text-5xl md:text-8xl font-medium tracking-tight text-neutral-900 max-w-6xl">
           Send money home. <br /> Instantly.
-        </TimelineAnimation>
+        </h1>
 
         <TimelineAnimation
           as="p"
@@ -204,6 +221,85 @@ export const HeroFinancial = () => {
         </div>
       </div>
     </section>
+    <section id="how-it-works" className="bg-white px-4 py-20">
+      <div className="mx-auto max-w-6xl">
+        <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">Simple by design</p>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">How it works</h2>
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
+          {[
+            ['01', 'Create your account', 'Set up your NeoRemit account and demo wallet in a few steps.'],
+            ['02', 'Add or send funds', 'Choose a recipient and review the amount, fee, and exchange rate.'],
+            ['03', 'Track delivery', 'Follow each transfer from your activity and transaction receipt.'],
+          ].map(([number, title, description]) => (
+            <article key={number} className="rounded-2xl border border-slate-200 p-6">
+              <span className="text-sm font-bold text-blue-600">{number}</span>
+              <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
+              <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+    <section id="fees" className="bg-[#f7f9fc] px-4 py-20">
+      <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-[1fr_0.8fr] md:items-center">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">Know the cost upfront</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">A clearer way to send</h2>
+          <p className="mt-3 max-w-xl text-slate-600">See an estimate before you confirm. The demo charges a 1% fee; traditional provider costs shown are broad estimates, not live quotes.</p>
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5">
+            <label className="block text-sm font-medium text-slate-700">
+              You send (USD)
+              <input
+                type="number"
+                min="1"
+                step="0.01"
+                value={sendAmount}
+                onChange={(event) => setSendAmount(event.target.value)}
+                className="mt-2 h-12 w-full rounded-xl border border-slate-200 px-3 text-lg"
+              />
+            </label>
+            <div className="mt-4 flex justify-between text-sm"><span className="text-slate-500">Fee (1%)</span><span>${Number.isFinite(fee) ? fee.toFixed(2) : '0.00'}</span></div>
+            <div className="mt-2 flex justify-between font-semibold"><span>Family receives (estimate)</span><span>PKR {formattedPkr}</span></div>
+            <p className="mt-2 text-xs text-slate-400">Rate: PKR {fxRate} per USD. This demo estimate may differ from a final transfer quote.</p>
+          </div>
+        </div>
+        <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+          <h3 className="font-semibold text-slate-900">Typical cost comparison</h3>
+          <div className="mt-5 space-y-4 text-sm">
+            <div className="flex justify-between"><span className="text-slate-600">NeoRemit demo fee</span><span className="font-semibold">${Number.isFinite(fee) ? fee.toFixed(2) : '0.00'}</span></div>
+            <div className="flex justify-between"><span className="text-slate-600">Western Union estimate</span><span className="font-semibold">${(validAmount * 0.04).toFixed(2)}–${(validAmount * 0.07).toFixed(2)}</span></div>
+            <div className="flex justify-between"><span className="text-slate-600">Wise estimate</span><span className="font-semibold">${(validAmount * 0.015).toFixed(2)}–${(validAmount * 0.04).toFixed(2)}</span></div>
+          </div>
+          <p className="mt-4 text-xs leading-5 text-slate-400">Illustrative estimates based on common remittance fee and FX-spread assumptions. Actual provider prices vary by route and payment method.</p>
+        </div>
+      </div>
+    </section>
+    <section id="proof-of-reserves" className="bg-white px-4 py-20">
+      <div className="mx-auto flex max-w-6xl flex-col gap-6 rounded-3xl bg-blue-50 p-8 md:flex-row md:items-center md:justify-between">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">Transparency</p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Explore demo reserves</h2>
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">NeoRemit is a hackathon simulation. Reserve entries show demo accounting activity and are not proof of real assets or customer funds.</p>
+        </div>
+        <a href="/reserves" className="shrink-0 rounded-xl bg-blue-600 px-5 py-3 text-center font-semibold text-white hover:bg-blue-700">View reserves</a>
+      </div>
+    </section>
+    <section id="pricing" className="bg-[#f7f9fc] px-4 py-20">
+      <div className="mx-auto max-w-6xl text-center">
+        <p className="text-sm font-semibold uppercase tracking-wide text-blue-600">Straightforward pricing</p>
+        <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">One clear demo fee</h2>
+        <p className="mx-auto mt-3 max-w-2xl text-slate-600">This simulation applies a 1% fee to demo deposits. Transfer and cash-out costs, if any, are shown for review before confirmation. No subscription is required.</p>
+        <a href="/register" className="mt-6 inline-flex rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700">Get started</a>
+      </div>
+    </section>
+    <footer className="border-t border-slate-200 bg-white px-4 py-8 text-sm text-slate-500">
+      <div className="mx-auto flex max-w-6xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <span className="font-semibold text-slate-800">NeoRemit</span>
+        <span>Hackathon demonstration — simulated money, not a financial service.</span>
+        <nav className="flex gap-4"><a href="#how-it-works">How it works</a><a href="#fees">Fees</a><a href="/reserves">Reserves</a></nav>
+      </div>
+    </footer>
+    </main>
   )
 }
 

@@ -67,6 +67,7 @@ model Cashout {
   user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   onchainId           String
   bankName            String
+  accountTitle        String
   accountNumberMasked String
   status              String
   requestTxHash       String
@@ -86,12 +87,13 @@ model ReserveEntry {
 }
 
 model Rule {
-  id     String   @id @default(cuid())
-  userId String
-  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type   RuleType
-  config String
-  active Boolean  @default(true)
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type           RuleType
+  config         String
+  active         Boolean  @default(true)
+  dailyLimitKey  String?  @unique
 
   @@index([userId])
 }

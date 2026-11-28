@@ -35,6 +35,7 @@ export default function CashoutPage() {
   const [saveBeneficiary, setSaveBeneficiary] = useState(false);
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([]);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [fxRate, setFxRate] = useState(280);
   const selectedBankCode =
     BANKS.find(([name]) => name === bankName)?.[1] ?? "";
   const ibanCode = accountNumber.length >= 8
@@ -48,7 +49,7 @@ export default function CashoutPage() {
 
   function formatIban(value: string) {
     const compact = value.replace(/\s/g, "").toUpperCase();
-    setAccountNumber(compact.slice(0, 22));
+    setAccountNumber(compact.slice(0, 24));
   }
 
   useEffect(() => {
@@ -56,6 +57,17 @@ export default function CashoutPage() {
     if (saved) {
       try { setBeneficiaries(JSON.parse(saved) as Beneficiary[]); } catch {}
     }
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/fx-rate")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        const rate = Number(data.fxRate);
+        if (Number.isFinite(rate) && rate > 0) setFxRate(rate);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -76,7 +88,7 @@ export default function CashoutPage() {
     const response = await fetch("/api/cashout", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount, bankName, accountNumber }),
+      body: JSON.stringify({ amount, bankName, accountNumber, accountTitle }),
     });
     const data = await response.json();
     setLoading(false);
@@ -215,9 +227,9 @@ export default function CashoutPage() {
       >
         <div className="space-y-3 text-sm">
           <div className="flex justify-between"><span className="text-slate-500">Amount</span><span className="font-semibold">{formatUsdAmount((Number(amount || 0) * 1000000).toString())}</span></div>
-          <div className="flex justify-between"><span className="text-slate-500">In PKR</span><span className="font-semibold">PKR {formatPkrAmount((Number(amount || 0) * 280).toFixed(0))}</span></div>
+          <div className="flex justify-between"><span className="text-slate-500">In PKR</span><span className="font-semibold">PKR {formatPkrAmount((Number(amount || 0) * fxRate).toFixed(0))}</span></div>
           <div className="flex justify-between"><span className="text-slate-500">Fee</span><span>$1.00</span></div>
-          <div className="flex justify-between"><span className="text-slate-500">Exchange rate</span><span>PKR 280 / USD</span></div>
+          <div className="flex justify-between"><span className="text-slate-500">Exchange rate</span><span>PKR {fxRate} / USD</span></div>
           <div className="flex justify-between"><span className="text-slate-500">Estimated arrival</span><span>Within minutes</span></div>
           <div className="flex justify-between"><span className="text-slate-500">Bank</span><span className="font-medium">{bankName}</span></div>
           <div className="flex justify-between"><span className="text-slate-500">Account</span><span className="font-mono">****{accountNumber.slice(-4)}</span></div>

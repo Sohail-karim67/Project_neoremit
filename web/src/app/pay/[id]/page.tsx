@@ -23,7 +23,7 @@ function formatBaseUnits(amount: string): string {
   const usdMinor = baseUnits / BigInt(10000);
   const whole = usdMinor / BigInt(100);
   const cents = (usdMinor % BigInt(100)).toString().padStart(2, "0");
-  return `${whole}.${cents}`;
+  return `${new Intl.NumberFormat("en-US").format(whole)}.${cents}`;
 }
 
 export default function PayInvoicePage() {
@@ -60,7 +60,11 @@ export default function PayInvoicePage() {
     const data = await response.json();
     setPaying(false);
     if (!response.ok) {
-      setError(data.error ?? "Payment failed");
+      setError(
+        typeof data.error === "string" && response.status < 500
+          ? data.error
+          : "Payment could not be completed. Please try again later.",
+      );
       return;
     }
     setTxHash(data.invoice.txHash);

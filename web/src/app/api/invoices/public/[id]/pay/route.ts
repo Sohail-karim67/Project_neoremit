@@ -57,11 +57,16 @@ export async function POST(
     const quote = await quoteDeposit(`${whole}.${cents}`, "USD");
     const reserveRef = `INVOICE_PAYMENT:${invoice.id}:${crypto.randomUUID()}`;
 
-    const txHash = await mintTo(
-      invoice.owner.walletAddress as `0x${string}`,
-      quote.netUsdcBaseUnits,
-      reserveRef,
-    );
+    const isLiveMintConfigured =
+      Boolean(process.env.MOCK_USDC_ADDRESS) &&
+      /^0x[0-9a-fA-F]{64}$/.test(process.env.ISSUER_PRIVATE_KEY ?? "");
+    const txHash = isLiveMintConfigured
+      ? await mintTo(
+          invoice.owner.walletAddress as `0x${string}`,
+          quote.netUsdcBaseUnits,
+          reserveRef,
+        )
+      : null;
 
     await prisma.$transaction([
       prisma.invoice.update({
@@ -101,11 +106,12 @@ export async function POST(
         status: "PAID",
         txHash,
       },
-      explorerUrl: getExplorerTxUrl(txHash),
+      explorerUrl: txHash ? getExplorerTxUrl(txHash) : null,
     });
   } catch (error) {
+    console.error("Public invoice payment failed", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Payment failed" },
+      { error: "Payment could not be completed. Please try again later." },
       { status: 500 },
     );
   }

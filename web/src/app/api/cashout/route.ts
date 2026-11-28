@@ -11,6 +11,7 @@ type CashoutBody = {
   amount?: unknown;
   bankName?: unknown;
   accountNumber?: unknown;
+  accountTitle?: unknown;
 };
 
 function parseAmount(amount: unknown): bigint {
@@ -74,10 +75,18 @@ export async function POST(request: NextRequest) {
       typeof body.accountNumber === "string"
         ? body.accountNumber.replace(/\s/g, "").toUpperCase()
         : "";
+    const accountTitle =
+      typeof body.accountTitle === "string" ? body.accountTitle.trim() : "";
 
     if (!bankName) {
       return NextResponse.json(
         { error: "Bank name is required" },
+        { status: 400 },
+      );
+    }
+    if (!accountTitle) {
+      return NextResponse.json(
+        { error: "Account title is required" },
         { status: 400 },
       );
     }
@@ -104,6 +113,7 @@ export async function POST(request: NextRequest) {
         userId,
         onchainId: onchainId.toString(),
         bankName,
+        accountTitle,
         accountNumberMasked: maskAccountNumber(accountNumber),
         requestTxHash: txHash,
         status: "PENDING",

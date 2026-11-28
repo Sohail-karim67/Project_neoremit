@@ -22,7 +22,13 @@ export async function GET(request: NextRequest) {
     where: { email: parsed.data.email.toLowerCase() },
     select: { id: true, name: true, email: true, walletAddress: true },
   });
-  if (!recipient || recipient.id === userId) {
+  if (recipient?.id === userId) {
+    return NextResponse.json(
+      { error: "You can't send money to yourself" },
+      { status: 400 },
+    );
+  }
+  if (!recipient) {
     return NextResponse.json({ error: "Recipient not found" }, { status: 404 });
   }
   return NextResponse.json({ recipient });

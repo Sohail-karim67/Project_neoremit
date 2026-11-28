@@ -28,6 +28,7 @@ export default function SendPage() {
   const [recipientConfirmed, setRecipientConfirmed] = useState(false);
   const [balance, setBalance] = useState<bigint | null>(null);
   const [recentRecipients, setRecentRecipients] = useState<string[]>([]);
+  const [fxRate, setFxRate] = useState(280);
 
   useEffect(() => {
     fetch("/api/balance")
@@ -35,6 +36,14 @@ export default function SendPage() {
         if (!response.ok) return;
         const data = await response.json();
         setBalance(BigInt(data.balance ?? "0"));
+      })
+      .catch(() => {});
+    fetch("/api/fx-rate")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        const rate = Number(data.fxRate);
+        if (Number.isFinite(rate) && rate > 0) setFxRate(rate);
       })
       .catch(() => {});
     const saved = window.localStorage.getItem("neoremit_recent_recipients");
@@ -48,7 +57,7 @@ export default function SendPage() {
       currency === "USD"
         ? amount
         : amount
-          ? (Number(amount) / 280).toFixed(2)
+          ? (Number(amount) / fxRate).toFixed(2)
           : "";
     if (!/^\d+(?:\.\d{1,2})?$/.test(usdAmount) || Number(usdAmount) <= 0) {
       setFeeEstimate(null);
@@ -71,7 +80,7 @@ export default function SendPage() {
       }
     }, 300);
     return () => window.clearTimeout(timeout);
-  }, [amount, currency]);
+  }, [amount, currency, fxRate]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -84,7 +93,7 @@ export default function SendPage() {
     const usdAmount =
       currency === "USD"
         ? amount
-        : (Number(amount || 0) / 280).toFixed(2);
+        : (Number(amount || 0) / fxRate).toFixed(2);
     const usdBaseUnits =
       BigInt(Math.round(Number(usdAmount) * 1000000));
     if (balance !== null && usdBaseUnits > balance) {
@@ -114,7 +123,7 @@ export default function SendPage() {
   }
 
   return (
-    <AppShell title="Send money" description="Send to a NeoRemit account or wallet.">
+    <AppShell title="Send money" description="Send to a NeoRemit account.">
       <Card className="mx-auto max-w-xl p-5 sm:p-6">
         <form onSubmit={submit} className="space-y-5">
           <label className="block text-sm font-medium text-slate-700">Recipient email
@@ -207,7 +216,7 @@ export default function SendPage() {
                 <button
                   type="button"
                   key={quickAmount}
-                  onClick={() => setAmount(currency === "USD" ? String(quickAmount) : String(quickAmount * 280))}
+                  onClick={() => setAmount(currency === "USD" ? String(quickAmount) : String(quickAmount * fxRate))}
                   className="rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:border-blue-300 focus:outline-none focus:ring-4 focus:ring-blue-100"
                 >
                   {currency} {quickAmount}
@@ -216,7 +225,7 @@ export default function SendPage() {
             </div>
             {amount && currency === "PKR" && (
               <p className="mt-2 text-xs text-slate-500">
-                ≈ USD {(Number(amount) / 280).toFixed(2)}
+                ≈ USD {(Number(amount) / fxRate).toFixed(2)}
               </p>
             )}
           </div>
