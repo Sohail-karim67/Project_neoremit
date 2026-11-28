@@ -1,6 +1,6 @@
 import "server-only";
 
-import cashoutVaultArtifact from "../../../contracts/artifacts/contracts/CashoutVault.sol/CashoutVault.json";
+import cashoutVaultArtifact from "@/generated/contracts/CashoutVault.json";
 import { createPublicClient, createWalletClient, getAddress, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";

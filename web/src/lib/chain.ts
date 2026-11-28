@@ -14,8 +14,8 @@ import {
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
 
-import mockUsdcArtifact from "../../../contracts/artifacts/contracts/MockUSDC.sol/MockUSDC.json";
-import cashoutVaultArtifact from "../../../contracts/artifacts/contracts/CashoutVault.sol/CashoutVault.json";
+import mockUsdcArtifact from "@/generated/contracts/MockUSDC.json";
+import cashoutVaultArtifact from "@/generated/contracts/CashoutVault.json";
 import { getUserWalletClient } from "./wallet-client";
 
 const RPC_URL =
