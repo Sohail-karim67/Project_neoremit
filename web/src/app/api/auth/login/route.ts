@@ -6,6 +6,7 @@ import {
   getSessionCookieName,
   getSessionCookieOptions,
 } from "@/lib/auth";
+import { recordDevice, setDeviceCookie } from "@/lib/devices";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validation";
 
@@ -45,6 +46,7 @@ export async function POST(request: NextRequest) {
     }
 
     const token = await createSession(user.id);
+    const device = await recordDevice(user.id, request);
     const response = NextResponse.json({
       user: {
         id: user.id,
@@ -59,6 +61,7 @@ export async function POST(request: NextRequest) {
       token,
       getSessionCookieOptions(),
     );
+    setDeviceCookie(response, device.fingerprint);
     return response;
   } catch (error) {
     console.error("Login failed", error);

@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
-import { mintTo } from "@/lib/chain";
-import { quoteDeposit, type FiatCurrency } from "@/lib/fx";
+import { creditUserWallet } from "@/lib/chain";
+import { formatMinorUnits, quoteDeposit, type FiatCurrency } from "@/lib/fx";
 import { getExplorerTxUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
+import { isAvalancheFuji } from "@/lib/network";
 
 type DepositBody = {
   amount?: unknown;
@@ -55,16 +56,13 @@ export async function POST(request: NextRequest) {
       currency as FiatCurrency,
     );
     const reserveRef = `BANK_DEPOSIT:${senderLabel}:${crypto.randomUUID()}`;
-    const isLiveMintConfigured =
+    const canIssueOnLocalChain =
       Boolean(process.env.MOCK_USDC_ADDRESS) &&
-      /^0x[0-9a-fA-F]{64}$/.test(
-        process.env.ISSUER_PRIVATE_KEY ?? "",
-      );
-    const txHash = isLiveMintConfigured
-      ? await mintTo(
+      /^0x[0-9a-fA-F]{64}$/.test(process.env.ISSUER_PRIVATE_KEY ?? "");
+    const txHash = isAvalancheFuji || canIssueOnLocalChain
+      ? await creditUserWallet(
           user.walletAddress as `0x${string}`,
           quote.netUsdcBaseUnits,
-          reserveRef,
         )
       : null;
 
@@ -74,7 +72,7 @@ export async function POST(request: NextRequest) {
           userId,
           type: "DEPOSIT",
           amount: quote.netUsdcBaseUnits.toString(),
-          fiatAmount: (quote.grossFiatMinor / BigInt(100)).toString(),
+          fiatAmount: formatMinorUnits(quote.grossFiatMinor),
           fiatCurrency: currency,
           fxRate: quote.fxRate,
           feeAmount: (
@@ -98,7 +96,7 @@ export async function POST(request: NextRequest) {
         txHash,
         explorerUrl: txHash ? getExplorerTxUrl(txHash) : null,
         amount: quote.netUsdcBaseUnits.toString(),
-        fiatAmount: (quote.grossFiatMinor / BigInt(100)).toString(),
+        fiatAmount: formatMinorUnits(quote.grossFiatMinor),
         fiatCurrency: currency,
         fxRate: quote.fxRate,
         feeAmount: (quote.feeUsdMinor * BigInt(10000)).toString(),

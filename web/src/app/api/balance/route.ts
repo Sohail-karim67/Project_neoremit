@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { getBalance } from "@/lib/chain";
 import { prisma } from "@/lib/prisma";
+import { isAvalancheFuji } from "@/lib/network";
 
 export async function GET() {
   const userId = await getSessionUserId();
@@ -17,7 +18,10 @@ export async function GET() {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
   try {
-    if (!process.env.MOCK_USDC_ADDRESS || !process.env.ISSUER_PRIVATE_KEY) {
+    if (
+      !isAvalancheFuji &&
+      (!process.env.MOCK_USDC_ADDRESS || !process.env.ISSUER_PRIVATE_KEY)
+    ) {
       const transactions = await prisma.transaction.findMany({
         where: {
           userId,

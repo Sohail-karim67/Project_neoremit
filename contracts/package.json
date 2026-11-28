@@ -5,12 +5,14 @@
     "node": "node scripts/start-node.mjs",
     "compile": "hardhat compile",
     "deploy:local": "npx hardhat run scripts/deploy.ts --network localhost",
+    "deploy:fuji": "npx hardhat run scripts/deploy.ts --network fuji",
     "test": "hardhat test",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^6.1.2",
-    "@types/node": "^24.0.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^24.19.4",
     "dotenv": "^16.4.7",
     "hardhat": "^2.30.0",
     "ts-node": "^10.9.2",

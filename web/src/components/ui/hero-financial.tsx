@@ -5,29 +5,65 @@ import { TimelineAnimation } from '@/components/ui/hero-financial-utils/timeline
 import { useMediaQuery } from '@/components/ui/hero-financial-utils/use-media-query'
 import MotionDrawer from '@/components/ui/hero-financial-utils/motion-drawer'
 
+type FeeEstimate = {
+  neoRemitFeeUsd: string
+  traditionalCostRangeUsd: { low: string; high: string }
+  disclaimer: string
+}
+
+function parseCents(value: string): bigint | null {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return null
+  const [whole, fraction = ''] = value.trim().split('.')
+  const cents = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, '0'))
+  return cents > BigInt(0) ? cents : null
+}
+
+function formatCents(value: bigint): string {
+  const whole = value / BigInt(100)
+  const fraction = (value % BigInt(100)).toString().padStart(2, '0')
+  return `$${new Intl.NumberFormat('en-US').format(whole)}.${fraction}`
+}
+
 export const HeroFinancial = () => {
   const timelineRef = React.useRef<HTMLDivElement>(null)
   const isMobile = useMediaQuery('(max-width: 768px)')
   const [sendAmount, setSendAmount] = React.useState('200')
-  const [fxRate, setFxRate] = React.useState(280)
+  const [fxRate, setFxRate] = React.useState('280')
+  const [feeEstimate, setFeeEstimate] = React.useState<FeeEstimate | null>(null)
 
   React.useEffect(() => {
     fetch('/api/fx-rate')
       .then(async (response) => {
         if (!response.ok) return
         const data = await response.json()
-        const rate = Number(data.fxRate)
-        if (Number.isFinite(rate) && rate > 0) setFxRate(rate)
+        if (/^\d+$/.test(String(data.fxRate)) && BigInt(data.fxRate) > BigInt(0)) setFxRate(String(data.fxRate))
       })
       .catch(() => {})
   }, [])
 
-  const numericAmount = Number(sendAmount)
-  const validAmount = Number.isFinite(numericAmount) && numericAmount > 0
-    ? numericAmount
-    : 0
-  const fee = validAmount * 0.01
-  const pkrReceived = Math.max(0, Math.round((validAmount - fee) * fxRate))
+  const amountCents = parseCents(sendAmount)
+
+  React.useEffect(() => {
+    if (amountCents === null) {
+      setFeeEstimate(null)
+      return
+    }
+    const controller = new AbortController()
+    fetch(`/api/fees?amount=${encodeURIComponent(sendAmount.trim())}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Unable to estimate fees')
+        setFeeEstimate(await response.json())
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFeeEstimate(null)
+      })
+    return () => controller.abort()
+  }, [sendAmount, amountCents])
+
+  const feeCents = feeEstimate ? parseCents(feeEstimate.neoRemitFeeUsd) ?? BigInt(0) : BigInt(0)
+  const pkrReceived = amountCents === null
+    ? BigInt(0)
+    : ((amountCents > feeCents ? amountCents - feeCents : BigInt(0)) * BigInt(fxRate)) / BigInt(100)
   const formattedPkr = new Intl.NumberFormat('en-PK').format(pkrReceived)
 
   return (
@@ -250,15 +286,14 @@ export const HeroFinancial = () => {
             <label className="block text-sm font-medium text-slate-700">
               You send (USD)
               <input
-                type="number"
-                min="1"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={sendAmount}
                 onChange={(event) => setSendAmount(event.target.value)}
                 className="mt-2 h-12 w-full rounded-xl border border-slate-200 px-3 text-lg"
               />
             </label>
-            <div className="mt-4 flex justify-between text-sm"><span className="text-slate-500">Fee (1%)</span><span>${Number.isFinite(fee) ? fee.toFixed(2) : '0.00'}</span></div>
+            <div className="mt-4 flex justify-between text-sm"><span className="text-slate-500">NeoRemit fee estimate</span><span>{feeEstimate ? formatCents(feeCents) : '—'}</span></div>
             <div className="mt-2 flex justify-between font-semibold"><span>Family receives (estimate)</span><span>PKR {formattedPkr}</span></div>
             <p className="mt-2 text-xs text-slate-400">Rate: PKR {fxRate} per USD. This demo estimate may differ from a final transfer quote.</p>
           </div>
@@ -266,11 +301,10 @@ export const HeroFinancial = () => {
         <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
           <h3 className="font-semibold text-slate-900">Typical cost comparison</h3>
           <div className="mt-5 space-y-4 text-sm">
-            <div className="flex justify-between"><span className="text-slate-600">NeoRemit demo fee</span><span className="font-semibold">${Number.isFinite(fee) ? fee.toFixed(2) : '0.00'}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">Western Union estimate</span><span className="font-semibold">${(validAmount * 0.04).toFixed(2)}–${(validAmount * 0.07).toFixed(2)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-600">Wise estimate</span><span className="font-semibold">${(validAmount * 0.015).toFixed(2)}–${(validAmount * 0.04).toFixed(2)}</span></div>
+            <div className="flex justify-between"><span className="text-slate-600">NeoRemit demo fee</span><span className="font-semibold">{feeEstimate ? formatCents(feeCents) : '—'}</span></div>
+            <div className="flex justify-between"><span className="text-slate-600">Traditional provider estimates</span><span className="font-semibold">{feeEstimate ? `${formatCents(parseCents(feeEstimate.traditionalCostRangeUsd.low) ?? BigInt(0))}–${formatCents(parseCents(feeEstimate.traditionalCostRangeUsd.high) ?? BigInt(0))}` : '—'}</span></div>
           </div>
-          <p className="mt-4 text-xs leading-5 text-slate-400">Illustrative estimates based on common remittance fee and FX-spread assumptions. Actual provider prices vary by route and payment method.</p>
+          <p className="mt-4 text-xs leading-5 text-slate-400">{feeEstimate?.disclaimer ?? 'Illustrative estimates based on common remittance fee and FX-spread assumptions.'}</p>
         </div>
       </div>
     </section>

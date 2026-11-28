@@ -51,6 +51,7 @@ export async function GET() {
       fiatCurrency: transaction.fiatCurrency,
       fxRate: transaction.fxRate,
       feeAmount: transaction.feeAmount,
+      counterpartyLabel: transaction.counterpartyLabel,
       formattedFeeAmount:
         transaction.feeAmount === null
           ? null

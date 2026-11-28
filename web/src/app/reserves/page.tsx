@@ -5,14 +5,20 @@ import { AppShell } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatUsdc } from "@/lib/format";
+import deployments from "@/contracts/deployments.json";
 
 type Entry = { id: string; delta: string; type: string; reference: string; createdAt: string };
 
 export default function ReservesPage() {
+  const isFuji = process.env.NEXT_PUBLIC_CHAIN_ID === "43113";
+  const explorerBase =
+    process.env.NEXT_PUBLIC_EXPLORER_URL?.trim().replace(/\/+$/, "") ||
+    "https://testnet.snowtrace.io";
   const [entries, setEntries] = useState<Entry[]>([]);
   const [totalReserves, setTotalReserves] = useState("0");
   const [totalHeldByUsers, setTotalHeldByUsers] = useState("0");
   const [backingPercent, setBackingPercent] = useState<string | null>(null);
+  const [source, setSource] = useState<"onchain" | "ledger">("ledger");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -25,6 +31,7 @@ export default function ReservesPage() {
         setTotalReserves(data.totalReserves ?? "0");
         setTotalHeldByUsers(data.totalHeldByUsers ?? "0");
         setBackingPercent(data.backingPercent ?? null);
+        setSource(data.source === "onchain" ? "onchain" : "ledger");
       })
       .catch(() => setError("Unable to load reserve activity"))
       .finally(() => setLoading(false));
@@ -51,16 +58,28 @@ export default function ReservesPage() {
       </div>
       <Card className="mt-4 flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm leading-6 text-slate-600">
-          This is simulated reserve accounting, not proof of real assets. The demo token is not USDC.
+          Totals are read from {source === "onchain" ? "Avalanche Fuji wallet balances" : "the local demo ledger"}. This is simulated reserve accounting, not proof of real assets.
         </p>
-        <a
-          href="https://sepolia.basescan.org/address/0x036CbD53842c5426634e7929541eC2318f3dCF7e"
-          target="_blank"
-          rel="noreferrer"
-          className="shrink-0 text-sm font-semibold text-blue-600 hover:text-blue-700"
-        >
-          USDC contract on Base Sepolia
-        </a>
+        {isFuji && (
+          <div className="flex shrink-0 flex-col gap-2 text-sm font-semibold">
+            <a
+              href={`${explorerBase}/address/${deployments.MockUSDC.address}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-blue-600 hover:text-blue-700"
+            >
+              Mock USDC contract on Snowtrace
+            </a>
+            <a
+              href={`${explorerBase}/address/${deployments.CashoutVault.address}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-blue-600 hover:text-blue-700"
+            >
+              Cashout Vault contract on Snowtrace
+            </a>
+          </div>
+        )}
       </Card>
       <Card className="mt-5 p-5">
         <h2 className="font-semibold tracking-tight text-slate-900">Reserve activity</h2>

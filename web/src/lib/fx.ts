@@ -16,6 +16,12 @@ export interface FxQuote {
   source: "live" | "fallback";
 }
 
+export function formatMinorUnits(amount: bigint): string {
+  const whole = amount / BigInt(100);
+  const fraction = (amount % BigInt(100)).toString().padStart(2, "0");
+  return `${whole.toString()}.${fraction}`;
+}
+
 function parseMinorUnits(value: unknown, currency: FiatCurrency): bigint {
   if (typeof value !== "string" && typeof value !== "number") {
     throw new Error("Amount is required");

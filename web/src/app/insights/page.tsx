@@ -4,12 +4,10 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TechnicalDetails } from "@/components/technical-details";
 import { formatUsdc } from "@/lib/format";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
 import { Toast } from "@/components/ui/toast";
+import { TransactionReceiptButton } from "@/components/transaction-receipt";
 
 type Transaction = {
   id: string;
@@ -17,6 +15,12 @@ type Transaction = {
   amount: string;
   status: string;
   txHash: string | null;
+  explorerUrl?: string | null;
+  fiatAmount?: string | null;
+  fiatCurrency?: string | null;
+  fxRate?: string | null;
+  feeAmount?: string | null;
+  counterpartyLabel?: string | null;
   createdAt: string;
   counterparty?: { id: string; name: string } | null;
 };
@@ -37,8 +41,6 @@ export default function InsightsPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("All");
   const [search, setSearch] = useState("");
-  const [selected, setSelected] = useState<Transaction | null>(null);
-  const [copied, setCopied] = useState("");
   const [feeEstimate, setFeeEstimate] = useState<FeeEstimate | null>(null);
   const [feeLoading, setFeeLoading] = useState(false);
   const [feeError, setFeeError] = useState("");
@@ -287,14 +289,7 @@ export default function InsightsPage() {
                           <Badge tone={transaction.status === "COMPLETED" ? "green" : "amber"} className="mt-1">{transaction.status.toLowerCase()}</Badge>
                         </div>
                       </div>
-                      <TechnicalDetails txHash={transaction.txHash} />
-                      <button
-                        type="button"
-                        onClick={() => setSelected(transaction)}
-                        className="mt-2 text-xs font-semibold text-blue-600 focus:outline-none focus:ring-4 focus:ring-blue-100"
-                      >
-                        View receipt
-                      </button>
+                      <div className="mt-2"><TransactionReceiptButton transaction={transaction} /></div>
                     </div>
                   ))}
                 </div>
@@ -303,33 +298,6 @@ export default function InsightsPage() {
           </div>
         )}
       </Card>
-      <Modal
-        open={selected !== null}
-        title="Transaction receipt"
-        onClose={() => setSelected(null)}
-      >
-        {selected && (
-          <div className="space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-slate-500">Reference</span><span className="max-w-[220px] truncate font-mono text-xs">{selected.id}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Date</span><span>{new Date(selected.createdAt).toLocaleString()}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Amount</span><span className="font-semibold">${formatUsdc(selected.amount)}</span></div>
-            <div className="flex justify-between"><span className="text-slate-500">Status</span><Badge tone={selected.status === "COMPLETED" ? "green" : "amber"}>{selected.status.toLowerCase()}</Badge></div>
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={async () => {
-                await navigator.clipboard.writeText(selected.id);
-                setCopied("Reference copied");
-              }}
-            >
-              Copy reference
-            </Button>
-            <TechnicalDetails txHash={selected.txHash} />
-          </div>
-        )}
-      </Modal>
-      <Toast message={copied} onClose={() => setCopied("")} />
     </AppShell>
   );
 }

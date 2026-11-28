@@ -7,6 +7,7 @@ import {
   getSessionCookieName,
   getSessionCookieOptions,
 } from "@/lib/auth";
+import { recordDevice, setDeviceCookie } from "@/lib/devices";
 import { prisma } from "@/lib/prisma";
 import { encryptPrivateKey } from "@/lib/wallet-encryption";
 import { registerSchema } from "@/lib/validation";
@@ -63,6 +64,7 @@ export async function POST(request: NextRequest) {
     });
 
     const token = await createSession(user.id);
+    const device = await recordDevice(user.id, request);
     const response = NextResponse.json(
       {
         user: {
@@ -80,6 +82,7 @@ export async function POST(request: NextRequest) {
       token,
       getSessionCookieOptions(),
     );
+    setDeviceCookie(response, device.fingerprint);
     return response;
   } catch (error) {
     console.error("Registration failed", error);

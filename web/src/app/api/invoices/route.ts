@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getExplorerTxUrl } from "@/lib/network";
 
 function parseUsdAmount(value: unknown): bigint {
   if (typeof value !== "string" && typeof value !== "number") {
@@ -30,7 +31,12 @@ export async function GET() {
     where: { ownerId: userId },
     orderBy: { createdAt: "desc" },
   });
-  return NextResponse.json({ invoices });
+  return NextResponse.json({
+    invoices: invoices.map((invoice) => ({
+      ...invoice,
+      explorerUrl: invoice.txHash ? getExplorerTxUrl(invoice.txHash) : null,
+    })),
+  });
 }
 
 export async function POST(request: NextRequest) {

@@ -4,15 +4,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { requestCashoutFromUser } from "@/lib/chain";
 import { getExplorerTxUrl } from "@/lib/network";
+import { enforceUserLimits } from "@/lib/limits";
 import { prisma } from "@/lib/prisma";
-import { cashoutSchema } from "@/lib/validation";
+import { decryptSensitiveValue } from "@/lib/wallet-encryption";
+import { quoteDeposit } from "@/lib/fx";
+import { isAvalancheFuji } from "@/lib/network";
+import { z } from "zod";
 
-type CashoutBody = {
-  amount?: unknown;
-  bankName?: unknown;
-  accountNumber?: unknown;
-  accountTitle?: unknown;
-};
+const cashoutSchema = z.object({
+  amount: z.union([z.string(), z.number()]),
+  method: z.enum(["BANK", "JAZZCASH", "EASYPAISA"]).default("BANK"),
+  bankName: z.string().trim().max(80).optional(),
+  bankCode: z.string().trim().length(4).optional(),
+  accountNumber: z.string().trim().max(34).optional(),
+  accountTitle: z.string().trim().min(2).max(80).optional(),
+  beneficiaryId: z.string().optional(),
+});
 
 function parseAmount(amount: unknown): bigint {
   if (typeof amount !== "string" && typeof amount !== "number") {
@@ -69,29 +76,40 @@ export async function POST(request: NextRequest) {
       );
     }
     const body = parsed.data;
-    const bankName =
-      typeof body.bankName === "string" ? body.bankName.trim() : "";
-    const accountNumber =
-      typeof body.accountNumber === "string"
-        ? body.accountNumber.replace(/\s/g, "").toUpperCase()
-        : "";
-    const accountTitle =
-      typeof body.accountTitle === "string" ? body.accountTitle.trim() : "";
+    let bankName = body.bankName?.trim() ?? "";
+    let accountNumber = body.accountNumber?.replace(/\s/g, "").toUpperCase() ?? "";
+    let accountTitle = body.accountTitle?.trim() ?? "";
+    let method = body.method;
+    if (!bankName && method !== "BANK") {
+      bankName = method === "JAZZCASH" ? "JazzCash" : "Easypaisa";
+    }
 
-    if (!bankName) {
-      return NextResponse.json(
-        { error: "Bank name is required" },
-        { status: 400 },
-      );
+    if (body.beneficiaryId) {
+      const beneficiary = await prisma.beneficiary.findFirst({
+        where: { id: body.beneficiaryId, userId },
+      });
+      if (!beneficiary) {
+        return NextResponse.json({ error: "Beneficiary not found" }, { status: 404 });
+      }
+      method = beneficiary.method as typeof method;
+      bankName = beneficiary.bankName;
+      accountTitle = beneficiary.title;
+      accountNumber = decryptSensitiveValue(beneficiary.encryptedAccount);
     }
-    if (!accountTitle) {
-      return NextResponse.json(
-        { error: "Account title is required" },
-        { status: 400 },
-      );
+
+    if (!bankName || !accountTitle) {
+      return NextResponse.json({ error: "Choose a payout method and provide the account title" }, { status: 400 });
     }
-    validatePakistanIban(accountNumber);
+    if (method === "BANK") {
+      validatePakistanIban(accountNumber);
+      if (body.bankCode && accountNumber.slice(4, 8) !== body.bankCode) {
+        return NextResponse.json({ error: "The IBAN bank code does not match the selected bank" }, { status: 400 });
+      }
+    } else if (!/^\+?92\d{10}$/.test(accountNumber)) {
+      return NextResponse.json({ error: "Enter a valid +92 mobile number" }, { status: 400 });
+    }
     const amount = parseAmount(body.amount);
+    const limitWarnings = await enforceUserLimits(userId, amount);
 
     const bankDetailsHash = keccak256(
       toBytes(
@@ -115,17 +133,45 @@ export async function POST(request: NextRequest) {
         bankName,
         accountTitle,
         accountNumberMasked: maskAccountNumber(accountNumber),
+        method,
         requestTxHash: txHash,
-        status: "PENDING",
+        status: isAvalancheFuji ? "SENT_ON_FUJI" : "PENDING",
       },
     });
-    await prisma.transaction.create({
+    const quote = await quoteDeposit("1", "USD");
+    const pkrAmount = amount * BigInt(quote.fxRate);
+    const transaction = await prisma.transaction.create({
       data: {
         userId,
         type: "CASHOUT",
         amount: amount.toString(),
+        counterpartyLabel: accountTitle,
+        fiatAmount: (pkrAmount / BigInt(1000000)).toString(),
+        fiatCurrency: "PKR",
+        fxRate: quote.fxRate,
+        feeAmount: BigInt(1000000).toString(),
         status: "PENDING",
         txHash,
+      },
+    });
+    if (limitWarnings.dailyNearLimit || limitWarnings.monthlyNearLimit) {
+      await prisma.notification.create({
+        data: {
+          userId,
+          category: "LIMIT_WARNING",
+          title: "Approaching your transfer limit",
+          message: "You are approaching your current KYC tier limit.",
+          href: "/settings/limits",
+        },
+      });
+    }
+    await prisma.notification.create({
+      data: {
+        userId,
+        category: "CASHOUT_UPDATE",
+        title: "Cashout requested",
+        message: "Your payout request was submitted and is being processed.",
+        href: "/cashout",
       },
     });
 
@@ -135,6 +181,8 @@ export async function POST(request: NextRequest) {
         onchainId: cashout.onchainId,
         status: cashout.status,
         amount: amount.toString(),
+        transactionId: transaction.id,
+        method,
         txHash,
         explorerUrl: getExplorerTxUrl(txHash),
       },
@@ -144,9 +192,10 @@ export async function POST(request: NextRequest) {
     const message =
       error instanceof Error ? error.message : "Cashout request failed";
     console.error("Cashout request failed", error);
+    const invalidRequest = /required|valid|must|limit|greater than|decimal|IBAN|mobile|bank code|beneficiary/i.test(message);
     return NextResponse.json(
-      { error: message },
-      { status: 400 },
+      { error: invalidRequest ? message : "Cashout could not be completed. Please try again." },
+      { status: invalidRequest ? 400 : 502 },
     );
   }
 }

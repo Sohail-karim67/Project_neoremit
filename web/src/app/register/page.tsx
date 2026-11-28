@@ -32,7 +32,7 @@ export default function RegisterPage() {
       setError(data.error ?? "Unable to create account");
       return;
     }
-    router.push("/dashboard");
+    router.push("/verify");
   }
 
   return (

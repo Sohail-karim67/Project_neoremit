@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth";
 import { processCashoutIfDue } from "@/lib/cashout-processor";
 import { prisma } from "@/lib/prisma";
+import { getExplorerTxUrl } from "@/lib/network";
 
 export async function GET(
   _request: NextRequest,
@@ -39,8 +40,12 @@ export async function GET(
     id: cashout.id,
     onchainId: cashout.onchainId,
     bankName: cashout.bankName,
+    method: cashout.method,
     accountNumberMasked: cashout.accountNumberMasked,
     status: cashout.status,
+    requestTxHash: cashout.requestTxHash,
+    completionTxHash: cashout.completionTxHash,
+    explorerUrl: getExplorerTxUrl(cashout.completionTxHash ?? cashout.requestTxHash),
     createdAt: cashout.createdAt,
     completedAt: cashout.completedAt,
   });

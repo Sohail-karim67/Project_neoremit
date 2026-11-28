@@ -14,12 +14,20 @@ model User {
   passwordHash            String
   walletAddress           String        @unique
   encryptedPrivateKey     String
+  kycTier                 Int           @default(0)
+  kycStatus               String        @default("NOT_STARTED")
+  pinHash                 String?
+  twoFactorEnabled        Boolean       @default(false)
   createdAt               DateTime      @default(now())
   transactions            Transaction[] @relation("UserTransactions")
   counterpartTransactions Transaction[] @relation("CounterpartyTransactions")
   cashouts                Cashout[]
   rules                   Rule[]
   invoices                Invoice[]
+  contacts                Contact[]
+  beneficiaries           Beneficiary[]
+  notifications           Notification[]
+  devices                 Device[]
 }
 
 model Invoice {
@@ -54,6 +62,7 @@ model Transaction {
   txHash         String?
   status         String
   counterpartyId String?
+  counterpartyLabel String?
   counterparty   User?           @relation("CounterpartyTransactions", fields: [counterpartyId], references: [id])
   createdAt      DateTime        @default(now())
 
@@ -69,6 +78,7 @@ model Cashout {
   bankName            String
   accountTitle        String
   accountNumberMasked String
+  method              String    @default("BANK")
   status              String
   requestTxHash       String
   completionTxHash    String?
@@ -96,6 +106,60 @@ model Rule {
   dailyLimitKey  String?  @unique
 
   @@index([userId])
+}
+
+model Contact {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recipient   String
+  displayName String
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, recipient])
+  @@index([userId, createdAt])
+}
+
+model Beneficiary {
+  id                    String   @id @default(cuid())
+  userId                String
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method                String
+  title                 String
+  bankName              String
+  encryptedAccount      String
+  accountNumberMasked   String
+  createdAt             DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  title     String
+  message   String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Device {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fingerprint String
+  label       String
+  userAgent   String
+  lastSeenAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, fingerprint])
+  @@index([userId, lastSeenAt])
 }
 
 enum TransactionType {

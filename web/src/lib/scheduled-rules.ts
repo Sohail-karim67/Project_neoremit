@@ -5,19 +5,26 @@ import { getAddress, isAddress } from "viem";
 
 import { prisma } from "@/lib/prisma";
 import { transferFromUser } from "@/lib/chain";
+import { isBasename, resolveBasename } from "@/lib/basenames";
+import { enforceUserLimits } from "@/lib/limits";
 
 const scheduledTransferSchema = z.object({
-  dueAt: z.string().datetime(),
+  dueAt: z.string().datetime().optional(),
+  monthlyDay: z.number().int().min(1).max(28).optional(),
+  nextRunAt: z.string().datetime().optional(),
   amount: z.string().regex(/^[1-9]\d*$/, "Amount must be positive base units"),
   recipientUserId: z.string().optional(),
   recipientEmail: z.string().email().optional(),
   recipientAddress: z.string().refine(isAddress).optional(),
+  recipientBasename: z.string().refine(isBasename).optional(),
 }).refine(
   (value) =>
+    Boolean(value.dueAt || value.nextRunAt) &&
     Boolean(
       value.recipientUserId ||
       value.recipientEmail ||
-      value.recipientAddress,
+      value.recipientAddress ||
+      value.recipientBasename,
     ),
   "A recipient is required",
 );
@@ -50,11 +57,7 @@ export async function runDueScheduledRules(
       continue;
     }
 
-    if (
-      typeof configValue !== "object" ||
-      configValue === null ||
-      !("dueAt" in configValue)
-    ) {
+    if (typeof configValue !== "object" || configValue === null) {
       results.push({ ruleId: rule.id, status: "not_due" });
       continue;
     }
@@ -69,7 +72,8 @@ export async function runDueScheduledRules(
       continue;
     }
 
-    if (new Date(parsed.data.dueAt).getTime() > Date.now()) {
+    const dueAt = parsed.data.nextRunAt ?? parsed.data.dueAt;
+    if (!dueAt || new Date(dueAt).getTime() > Date.now()) {
       results.push({ ruleId: rule.id, status: "not_due" });
       continue;
     }
@@ -100,10 +104,22 @@ export async function runDueScheduledRules(
         recipientAddress = getAddress(recipient.walletAddress);
       }
 
+      if (parsed.data.recipientBasename) {
+        recipientAddress = await resolveBasename(parsed.data.recipientBasename) ?? undefined;
+        if (!recipientAddress) throw new Error("Name-based recipients are not supported on the active network");
+        const recipient = await prisma.user.findUnique({
+          where: { walletAddress: recipientAddress },
+          select: { id: true },
+        });
+        if (recipient?.id === userId) throw new Error("Scheduled transfer cannot target your own account");
+        recipientUserId = recipient?.id;
+      }
+
       if (!recipientAddress) {
         throw new Error("Scheduled recipient address is missing");
       }
 
+      await enforceUserLimits(userId, BigInt(parsed.data.amount));
       txHash = await transferFromUser(
         userId,
         recipientAddress as `0x${string}`,
@@ -137,14 +153,44 @@ export async function runDueScheduledRules(
         );
       }
       await prisma.$transaction(records);
-      results.push({ ruleId: rule.id, status: "completed" });
-    } catch (error) {
-      if (!txHash) {
-        await prisma.rule.updateMany({
-          where: { id: rule.id, userId, active: false },
-          data: { active: true },
+      if (recipientUserId) {
+        await prisma.notification.create({
+          data: {
+            userId: recipientUserId,
+            category: "TRANSFER_RECEIVED",
+            title: "Money received",
+            message: "You received a scheduled transfer.",
+            href: "/insights",
+          },
         });
       }
+      if (parsed.data.monthlyDay) {
+        const now = new Date();
+        const nextRunAt = new Date(Date.UTC(
+          now.getUTCFullYear(),
+          now.getUTCMonth() + 1,
+          parsed.data.monthlyDay,
+          9,
+        )).toISOString();
+        await prisma.rule.update({
+          where: { id: rule.id },
+          data: {
+            config: JSON.stringify({ ...parsed.data, nextRunAt }),
+            active: true,
+          },
+        });
+      }
+      results.push({ ruleId: rule.id, status: "completed" });
+    } catch (error) {
+      const nextRunAt = parsed.data.monthlyDay
+        ? new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, parsed.data.monthlyDay, 9)).toISOString()
+        : null;
+      await prisma.rule.updateMany({
+        where: { id: rule.id, userId, active: false },
+        data: nextRunAt
+          ? { active: true, config: JSON.stringify({ ...parsed.data, nextRunAt }) }
+          : { active: !txHash },
+      });
       results.push({
         ruleId: rule.id,
         status: "failed",

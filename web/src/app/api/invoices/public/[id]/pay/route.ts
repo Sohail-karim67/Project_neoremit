@@ -1,14 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { mintTo } from "@/lib/chain";
-import { quoteDeposit } from "@/lib/fx";
+import { creditUserWallet } from "@/lib/chain";
+import { formatMinorUnits, quoteDeposit } from "@/lib/fx";
 import { getExplorerTxUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
+import { isAvalancheFuji } from "@/lib/network";
 
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  let claimedInvoiceId: string | null = null;
+  let paymentProcessed = false;
+
   try {
     const { id } = await context.params;
     const body = (await request.json()) as {
@@ -57,16 +61,28 @@ export async function POST(
     const quote = await quoteDeposit(`${whole}.${cents}`, "USD");
     const reserveRef = `INVOICE_PAYMENT:${invoice.id}:${crypto.randomUUID()}`;
 
-    const isLiveMintConfigured =
+    const claim = await prisma.invoice.updateMany({
+      where: { id: invoice.id, status: "PENDING" },
+      data: { status: "PAID", paidAt: new Date() },
+    });
+    if (claim.count !== 1) {
+      return NextResponse.json(
+        { error: "Invoice has already been paid or is being processed" },
+        { status: 409 },
+      );
+    }
+    claimedInvoiceId = invoice.id;
+
+    const canIssueOnLocalChain =
       Boolean(process.env.MOCK_USDC_ADDRESS) &&
       /^0x[0-9a-fA-F]{64}$/.test(process.env.ISSUER_PRIVATE_KEY ?? "");
-    const txHash = isLiveMintConfigured
-      ? await mintTo(
+    const txHash = isAvalancheFuji || canIssueOnLocalChain
+      ? await creditUserWallet(
           invoice.owner.walletAddress as `0x${string}`,
           quote.netUsdcBaseUnits,
-          reserveRef,
         )
       : null;
+    paymentProcessed = true;
 
     await prisma.$transaction([
       prisma.invoice.update({
@@ -82,7 +98,7 @@ export async function POST(
           userId: invoice.ownerId,
           type: "DEPOSIT",
           amount: quote.netUsdcBaseUnits.toString(),
-          fiatAmount: (quote.grossFiatMinor / BigInt(100)).toString(),
+          fiatAmount: formatMinorUnits(quote.grossFiatMinor),
           fiatCurrency: "USD",
           fxRate: quote.fxRate,
           feeAmount: (
@@ -109,6 +125,20 @@ export async function POST(
       explorerUrl: txHash ? getExplorerTxUrl(txHash) : null,
     });
   } catch (error) {
+    if (claimedInvoiceId && !paymentProcessed) {
+      try {
+        await prisma.invoice.updateMany({
+          where: {
+            id: claimedInvoiceId,
+            status: "PAID",
+            txHash: null,
+          },
+          data: { status: "PENDING", paidAt: null },
+        });
+      } catch (resetError) {
+        console.error("Could not release invoice payment claim", resetError);
+      }
+    }
     console.error("Public invoice payment failed", error);
     return NextResponse.json(
       { error: "Payment could not be completed. Please try again later." },

@@ -8,12 +8,14 @@
     "skipLibCheck": true,
     "esModuleInterop": true,
     "types": [
-      "node"
+      "node",
+      "mocha"
     ]
   },
   "include": [
     "./hardhat.config.ts",
     "./scripts/**/*.ts",
-    "./test/**/*.ts"
+    "./test/**/*.ts",
+    "./typechain-types/**/*.ts"
   ]
 }

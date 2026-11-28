@@ -19,13 +19,16 @@ import {
   CONTRACTS_NOT_CONFIGURED_MESSAGE,
   getConfiguredContractAddress,
 } from "@/lib/contract-address";
-import { configuredChain, rpcUrl } from "@/lib/network";
+import {
+  configuredChain,
+  isAvalancheFuji,
+  rpcUrl,
+} from "@/lib/network";
 import { getUserWalletClient } from "./wallet-client";
 
 const TRANSFER_FEE_BUFFER_WEI = parseEther("0.0001");
 const RELAYER_FUND_WEI = parseEther("0.001");
 const MAX_RETRIES = 3;
-
 export const publicClient = createPublicClient({
   chain: configuredChain,
   transport: http(rpcUrl),
@@ -103,6 +106,7 @@ function parseBaseUnits(amount: bigint | string): bigint {
 async function waitForTransaction(txHash: `0x${string}`): Promise<void> {
   const receipt = await publicClient.waitForTransactionReceipt({
     hash: txHash,
+    timeout: isAvalancheFuji ? 300_000 : 180_000,
   });
   if (receipt.status !== "success") {
     throw new ChainOperationError(
@@ -139,7 +143,6 @@ export async function mintTo(
   if (!reserveRef.trim()) {
     throw new ChainOperationError("reserveRef is required");
   }
-
   const issuer = getWalletClient(getPrivateKey("ISSUER_PRIVATE_KEY"));
   const txHash = await withRetry("mintTo", () =>
     issuer.writeContract({
@@ -154,6 +157,20 @@ export async function mintTo(
 
   await waitForTransaction(txHash);
   return txHash;
+}
+
+export async function creditUserWallet(
+  address: Address,
+  amount: bigint | string,
+): Promise<`0x${string}`> {
+  const recipient = getAddress(address);
+  const baseUnits = parseBaseUnits(amount);
+  return mintTo(recipient, baseUnits, `DEPOSIT:${crypto.randomUUID()}`);
+}
+
+export function getTreasuryAddress(): Address {
+  const account = privateKeyToAccount(getPrivateKey("ISSUER_PRIVATE_KEY"));
+  return account.address;
 }
 
 async function ensureUserEthBalance(
@@ -181,6 +198,16 @@ export async function transferFromUser(
   to: Address,
   amount: bigint | string,
 ): Promise<`0x${string}`> {
+  const txHash = await submitTransferFromUser(userId, to, amount);
+  await waitForTransaction(txHash);
+  return txHash;
+}
+
+export async function submitTransferFromUser(
+  userId: string,
+  to: Address,
+  amount: bigint | string,
+): Promise<`0x${string}`> {
   const recipient = getAddress(to);
   const baseUnits = parseBaseUnits(amount);
   const userClient = await getUserWalletClient(userId);
@@ -202,8 +229,21 @@ export async function transferFromUser(
       account,
     }),
   );
-  await waitForTransaction(txHash);
   return txHash;
+}
+
+export async function getTransactionReceiptStatus(
+  txHash: `0x${string}`,
+): Promise<"PENDING" | "COMPLETED" | "FAILED"> {
+  try {
+    const receipt = await publicClient.getTransactionReceipt({ hash: txHash });
+    return receipt.status === "success" ? "COMPLETED" : "FAILED";
+  } catch (error) {
+    if (error instanceof Error && error.name === "TransactionReceiptNotFoundError") {
+      return "PENDING";
+    }
+    throw error;
+  }
 }
 
 export async function requestCashoutFromUser(
@@ -261,11 +301,13 @@ export async function requestCashoutFromUser(
   );
   await waitForTransaction(txHash);
 
+  const receipt = await publicClient.getTransactionReceipt({ hash: txHash });
   const log = await publicClient.getContractEvents({
     address: vault,
     abi: cashoutVaultArtifact.abi,
     eventName: "CashoutRequested",
-    fromBlock: "earliest",
+    fromBlock: receipt.blockNumber,
+    toBlock: receipt.blockNumber,
   }).then((events) =>
     events
       .filter((event) =>

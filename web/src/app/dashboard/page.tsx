@@ -11,15 +11,17 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Toast } from "@/components/ui/toast";
 import { formatPkrAmount, formatUsdc } from "@/lib/format";
-import { ArrowDownToLine, ArrowUpRight, HandCoins } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, HandCoins, QrCode } from "lucide-react";
+import { TransactionReceiptButton } from "@/components/transaction-receipt";
 
-type Transaction = { id: string; type: string; amount: string; status: string; txHash: string | null; createdAt: string; counterparty?: { name: string } | null };
+type Transaction = { id: string; type: string; amount: string; status: string; txHash: string | null; explorerUrl?: string | null; createdAt: string; counterparty?: { name: string } | null; counterpartyLabel?: string | null; fiatAmount?: string | null; fiatCurrency?: string | null; fxRate?: string | null; feeAmount?: string | null };
 type Invoice = {
   id: string;
   amount: string;
   description: string;
   status: "PENDING" | "PAID";
   txHash: string | null;
+  explorerUrl?: string | null;
   createdAt: string;
 };
 
@@ -275,6 +277,11 @@ export default function DashboardPage() {
                   <ArrowDownToLine className="h-4 w-4" /> Cash out
                 </Button>
               </Link>
+              <Link href="/receive" className="min-w-0">
+                <Button variant="outline" className="h-auto w-full flex-col gap-1 px-2 py-3 text-xs sm:w-auto sm:flex-row sm:px-4 sm:text-sm">
+                  <QrCode className="h-4 w-4" /> Receive
+                </Button>
+              </Link>
               <Button variant="outline" type="button" onClick={() => setInvoiceModal(true)} className="h-auto w-full flex-col gap-1 px-2 py-3 text-xs sm:w-auto sm:flex-row sm:px-4 sm:text-sm">
                 <HandCoins className="h-4 w-4" /> Request
               </Button>
@@ -356,7 +363,7 @@ export default function DashboardPage() {
                         </Button>
                       )}
                       {invoice.status === "PAID" && (
-                        <TechnicalDetails txHash={invoice.txHash} />
+                        <TechnicalDetails txHash={invoice.txHash} explorerUrl={invoice.explorerUrl} />
                       )}
                     </div>
                   </div>
@@ -386,7 +393,8 @@ export default function DashboardPage() {
                         <Badge tone={transaction.status === "COMPLETED" ? "green" : "amber"} className="mt-1">{transaction.status.toLowerCase()}</Badge>
                       </div>
                     </div>
-                    <TechnicalDetails txHash={transaction.txHash} />
+                    <TechnicalDetails txHash={transaction.txHash} explorerUrl={transaction.explorerUrl} />
+                    <div className="mt-2"><TransactionReceiptButton transaction={transaction} /></div>
                   </div>
                 ))}
               </div>

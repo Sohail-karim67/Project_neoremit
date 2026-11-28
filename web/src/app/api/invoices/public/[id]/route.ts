@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
+import { getExplorerTxUrl } from "@/lib/network";
 
 export async function GET(
   _request: NextRequest,
@@ -27,6 +28,8 @@ export async function GET(
       status: invoice.status,
       createdAt: invoice.createdAt,
       paidAt: invoice.paidAt,
+      txHash: invoice.txHash,
+      explorerUrl: invoice.txHash ? getExplorerTxUrl(invoice.txHash) : null,
       ownerName: invoice.owner.name,
     },
   });

@@ -9,6 +9,7 @@ import {
 } from "@/lib/contract-address";
 import { configuredChain, rpcUrl } from "@/lib/network";
 import { prisma } from "@/lib/prisma";
+import { isAvalancheFuji } from "@/lib/network";
 
 const PROCESS_AFTER_MS = 10_000;
 
@@ -77,6 +78,15 @@ async function finalizeCashout(
       },
       update: {},
     }),
+    prisma.notification.create({
+      data: {
+        userId: cashout.userId,
+        category: "CASHOUT_UPDATE",
+        title: "Cashout paid",
+        message: "Your simulated PKR payout has been marked paid.",
+        href: "/cashout",
+      },
+    }),
   ]);
 }
 
@@ -90,6 +100,11 @@ export async function processCashoutIfDue(
   if (!cashout || cashout.status === "COMPLETED") return;
 
   const dueAt = new Date(cashout.createdAt.getTime() + PROCESS_AFTER_MS);
+  if (isAvalancheFuji) {
+    if (cashout.status !== "SENT_ON_FUJI" || dueAt > new Date()) return;
+    await finalizeCashout(cashout.id, cashout.requestTxHash as `0x${string}`);
+    return;
+  }
   if (cashout.status === "PENDING" && dueAt > new Date()) return;
   const clients = getCashoutClients();
 

@@ -1,6 +1,8 @@
-import "dotenv/config";
+import dotenv from "dotenv";
 import "@nomicfoundation/hardhat-toolbox";
 import type { HardhatUserConfig } from "hardhat/config";
+
+dotenv.config({ override: true });
 
 const config: HardhatUserConfig = {
   solidity: "0.8.28",
@@ -12,9 +14,11 @@ const config: HardhatUserConfig = {
         ? [process.env.DEPLOYER_PRIVATE_KEY]
         : [],
     },
-    baseSepolia: {
-      url: process.env.BASE_SEPOLIA_RPC ?? "https://sepolia.base.org",
-      chainId: 84532,
+    fuji: {
+      url:
+        process.env.FUJI_RPC_URL ??
+        "https://api.avax-test.network/ext/bc/C/rpc",
+      chainId: 43113,
       accounts: process.env.DEPLOYER_PRIVATE_KEY
         ? [process.env.DEPLOYER_PRIVATE_KEY]
         : [],

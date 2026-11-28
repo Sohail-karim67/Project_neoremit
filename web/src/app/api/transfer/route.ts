@@ -2,9 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAddress, isAddress } from "viem";
 
 import { getSessionUserId } from "@/lib/auth";
-import { getBalance, transferFromUser } from "@/lib/chain";
+import { getBalance, submitTransferFromUser } from "@/lib/chain";
 import { prisma } from "@/lib/prisma";
+import { enforceUserLimits } from "@/lib/limits";
 import { transferSchema } from "@/lib/validation";
+import { getExplorerTxUrl } from "@/lib/network";
+import { isBasename, resolveBasename } from "@/lib/basenames";
+import { estimateFees } from "@/lib/fees";
+import { quoteDeposit } from "@/lib/fx";
 
 type TransferBody = {
   recipient?: unknown;
@@ -74,7 +79,7 @@ async function enforceActiveRules(
           userId,
           type: "TRANSFER_OUT",
           createdAt: { gte: utcStart },
-          status: "COMPLETED",
+          status: { in: ["PENDING", "COMPLETED"] },
         },
         select: { amount: true },
       });
@@ -151,32 +156,44 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Sender not found" }, { status: 404 });
     }
 
-    const recipientUser = isAddress(recipient)
+    const resolvedAddress = isAddress(recipient)
+      ? getAddress(recipient)
+      : isBasename(recipient)
+        ? await resolveBasename(recipient)
+        : null;
+    if (isBasename(recipient) && !resolvedAddress) {
+      return NextResponse.json({ error: "This recipient name is not supported on the active network" }, { status: 400 });
+    }
+    const recipientUser = resolvedAddress
       ? await prisma.user.findUnique({
-          where: { walletAddress: getAddress(recipient) },
+          where: { walletAddress: resolvedAddress },
         })
       : await prisma.user.findUnique({
           where: { email: recipient.toLowerCase() },
         });
-
-    if (!recipientUser) {
+    const recipientAddress = recipientUser
+      ? getAddress(recipientUser.walletAddress)
+      : resolvedAddress;
+    if (!recipientAddress) {
       return NextResponse.json(
         { error: "Recipient not found" },
         { status: 404 },
       );
     }
-    if (recipientUser.id === userId) {
+    if (recipientUser?.id === userId || recipientAddress.toLowerCase() === sender.walletAddress.toLowerCase()) {
       return NextResponse.json(
-        { error: "Cannot transfer to your own wallet" },
+        { error: "You can't send money to yourself" },
         { status: 400 },
       );
     }
 
     await enforceActiveRules(userId, amount);
+    const limitWarnings = await enforceUserLimits(userId, amount);
+    const fxQuote = await quoteDeposit("1", "USD");
+    const feeMinor = estimateFees(amount / BigInt(10000) || BigInt(1)).neoRemitFeeMinor;
+    const pkrAmount = amount * BigInt(fxQuote.fxRate) / BigInt(1000000);
 
-    const balance = await getBalance(
-      getAddress(sender.walletAddress),
-    );
+    const balance = await getBalance(getAddress(sender.walletAddress));
     if (balance < amount) {
       return NextResponse.json(
         { error: "Insufficient mUSDC balance" },
@@ -184,52 +201,69 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const txHash = await transferFromUser(
-      userId,
-      getAddress(recipientUser.walletAddress),
-      amount,
-    );
-
-    await prisma.$transaction([
-      prisma.transaction.create({
-        data: {
-          userId,
-          type: "TRANSFER_OUT",
-          amount: amount.toString(),
-          status: "COMPLETED",
-          txHash,
-          counterpartyId: recipientUser.id,
-        },
-      }),
-      prisma.transaction.create({
-        data: {
-          userId: recipientUser.id,
-          type: "TRANSFER_IN",
-          amount: amount.toString(),
-          status: "COMPLETED",
-          txHash,
-          counterpartyId: userId,
-        },
-      }),
-    ]);
+    const senderTransaction = await prisma.transaction.create({
+      data: {
+        userId,
+        type: "TRANSFER_OUT",
+        amount: amount.toString(),
+        status: "PENDING",
+        counterpartyId: recipientUser?.id ?? null,
+        counterpartyLabel: recipientUser?.name ?? recipient,
+        fiatAmount: pkrAmount.toString(),
+        fiatCurrency: "PKR",
+        fxRate: fxQuote.fxRate,
+        feeAmount: (feeMinor * BigInt(10000)).toString(),
+      },
+    });
+    let txHash: `0x${string}`;
+    try {
+      txHash = await submitTransferFromUser(userId, recipientAddress, amount);
+      await prisma.transaction.update({
+        where: { id: senderTransaction.id },
+        data: { txHash },
+      });
+      if (limitWarnings.dailyNearLimit || limitWarnings.monthlyNearLimit) {
+        await prisma.notification.create({
+          data: {
+            userId,
+            category: "LIMIT_WARNING",
+            title: "Approaching your transfer limit",
+            message: "You are approaching your current KYC tier limit.",
+            href: "/settings/limits",
+          },
+        });
+      }
+    } catch (error) {
+      await prisma.transaction.update({
+        where: { id: senderTransaction.id },
+        data: { status: "FAILED" },
+      });
+      throw error;
+    }
 
     return NextResponse.json(
       {
         txHash,
         amount: amount.toString(),
+        transactionId: senderTransaction.id,
+        explorerUrl: getExplorerTxUrl(txHash),
+        status: "PENDING",
         recipient: {
-          id: recipientUser.id,
-          email: recipientUser.email,
-          name: recipientUser.name,
-          walletAddress: recipientUser.walletAddress,
+          id: recipientUser?.id ?? null,
+          email: recipientUser?.email ?? null,
+          name: recipientUser?.name ?? `Wallet ${recipientAddress.slice(0, 6)}…${recipientAddress.slice(-4)}`,
+          walletAddress: recipientAddress,
         },
       },
       { status: 201 },
     );
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Transfer failed";
+    const message = error instanceof Error ? error.message : "Transfer failed";
     console.error("Transfer failed", error);
-    return NextResponse.json({ error: message }, { status: 500 });
+    const clientError = /limit|amount|recipient|balance|wallet|rule/i.test(message);
+    return NextResponse.json(
+      { error: clientError ? message : "Transfer could not be completed. Please try again." },
+      { status: clientError ? 400 : 502 },
+    );
   }
 }

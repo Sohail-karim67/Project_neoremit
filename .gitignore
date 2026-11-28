@@ -13,6 +13,7 @@ artifacts/
 cache/
 typechain-types/
 coverage/
+*.tsbuildinfo
 .DS_Store
 *.log
 /prisma/*.db

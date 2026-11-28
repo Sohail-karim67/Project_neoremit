@@ -7,7 +7,7 @@ const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 export const metadata: Metadata = {
   title: "NeoRemit",
-  description: "A Base Sepolia remittance corridor simulation.",
+  description: "An Avalanche Fuji remittance corridor simulation.",
 };
 
 export default function RootLayout({

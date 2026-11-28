@@ -3,7 +3,7 @@
 > **Simulation notice:** NeoRemit is a hackathon demonstration, not a real
 > money service or a claim of available customer funds. Deposits, remittances,
 > PKR bank payouts, and reserve balances are simulated. Local development uses
-> Hardhat; Base Sepolia is available as an optional test network.
+> Hardhat; Avalanche Fuji is available as an optional test network.
 
 ## Problem
 
@@ -30,7 +30,7 @@ flowchart LR
     Web --> DB[(PostgreSQL / Prisma)]
     Web --> Auth[JWT Session & Custodial Wallet]
     Web --> Issuer[Backend Issuer Account]
-    Issuer -->|Mint 6-decimal Mock USDC| Chain[Local Hardhat / optional Base Sepolia]
+    Issuer -->|Mint 6-decimal Mock USDC| Chain[Local Hardhat / optional Avalanche Fuji]
     Chain --> Vault[Cashout Vault]
     Web -->|Transfer| Recipient[Recipient / Pakistan]
     Recipient -->|Cash-out request| Vault
@@ -59,11 +59,11 @@ that real bank deposits or genuine assets back the testnet token.
 | Web app and API | Real Next.js and PostgreSQL/Prisma implementation |
 | Authentication | Real bcrypt passwords and signed HTTP-only JWT session cookies |
 | Custodial wallet | Real generated Ethereum keys, AES-encrypted locally |
-| Token and transfer contracts | Local Hardhat by default; optional Base Sepolia testnet |
+| Token and transfer contracts | Local Hardhat by default; optional Avalanche Fuji testnet |
 | Bank deposit | Simulated |
 | FX price | Optional live fetch, with fixed 280 PKR/USD fallback |
 | PKR payout | Simulated HBL/Meezan/UBL-style bank processing |
-| Gas and network | Local test chain by default; Base Sepolia testnet when configured |
+| Gas and network | Local test chain by default; Avalanche Fuji when configured |
 | Reserve backing | Simulated accounting only |
 
 ## Setup
@@ -108,11 +108,13 @@ npm run db:deploy --workspace @neoremit/web
 npm run dev --workspace @neoremit/web
 ```
 
-To use Base Sepolia, configure `CHAIN_ID=84532`, `RPC_URL`,
-`EXPLORER_URL=https://sepolia.basescan.org`, deployed contract addresses, and
-the issuer/operator/relayer keys in `web/.env`. Configure `BASE_SEPOLIA_RPC`
-and `DEPLOYER_PRIVATE_KEY` in `contracts/.env` before deploying. Keep all
-private keys in ignored `.env` files.
+To use Avalanche Fuji, put a funded, non-Hardhat-default `DEPLOYER_PRIVATE_KEY`
+in the ignored `contracts/.env` file and run
+`npm run deploy:fuji --workspace @neoremit/contracts`. The deployer must have
+Fuji AVAX; deployment writes the contract addresses and Fuji settings to
+`web/.env` and `web/src/contracts/deployments.json`. Keep all private keys in
+ignored `.env` files and never reuse Hardhat's public test keys on a public
+network.
 
 Compile and test contracts:
 

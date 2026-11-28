@@ -16,6 +16,8 @@ type PublicInvoice = {
   status: "PENDING" | "PAID";
   ownerName: string;
   paidAt: string | null;
+  txHash: string | null;
+  explorerUrl: string | null;
 };
 
 function formatBaseUnits(amount: string): string {
@@ -34,6 +36,7 @@ export default function PayInvoicePage() {
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [txHash, setTxHash] = useState<string | null>(null);
+  const [explorerUrl, setExplorerUrl] = useState<string | null>(null);
 
   useEffect(() => {
     fetch(`/api/invoices/public/${params.id}`)
@@ -41,6 +44,8 @@ export default function PayInvoicePage() {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error ?? "Invoice not found");
         setInvoice(data.invoice);
+        setTxHash(data.invoice.txHash);
+        setExplorerUrl(data.invoice.explorerUrl);
       })
       .catch((reason: unknown) =>
         setError(reason instanceof Error ? reason.message : "Invoice not found"),
@@ -52,25 +57,31 @@ export default function PayInvoicePage() {
     if (!invoice) return;
     setPaying(true);
     setError("");
-    const response = await fetch(`/api/invoices/public/${invoice.id}/pay`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ paymentMethod }),
-    });
-    const data = await response.json();
-    setPaying(false);
-    if (!response.ok) {
-      setError(
-        typeof data.error === "string" && response.status < 500
-          ? data.error
-          : "Payment could not be completed. Please try again later.",
+    try {
+      const response = await fetch(`/api/invoices/public/${invoice.id}/pay`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentMethod }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(
+          typeof data.error === "string" && response.status < 500
+            ? data.error
+            : "Payment could not be completed. Please try again later.",
+        );
+        return;
+      }
+      setTxHash(data.invoice.txHash);
+      setExplorerUrl(data.explorerUrl);
+      setInvoice((current) =>
+        current ? { ...current, status: "PAID", paidAt: new Date().toISOString() } : current,
       );
-      return;
+    } catch {
+      setError("Payment could not be completed. Please try again later.");
+    } finally {
+      setPaying(false);
     }
-    setTxHash(data.invoice.txHash);
-    setInvoice((current) =>
-      current ? { ...current, status: "PAID", paidAt: new Date().toISOString() } : current,
-    );
   }
 
   return (
@@ -129,7 +140,7 @@ export default function PayInvoicePage() {
                 This invoice is paid.
               </div>
             )}
-            <TechnicalDetails txHash={txHash} />
+            <TechnicalDetails txHash={txHash} explorerUrl={explorerUrl} />
           </Card>
         )}
       </div>

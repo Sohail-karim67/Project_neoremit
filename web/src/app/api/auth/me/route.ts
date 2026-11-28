@@ -17,6 +17,8 @@ export async function GET() {
       name: true,
       walletAddress: true,
       createdAt: true,
+      kycTier: true,
+      kycStatus: true,
     },
   });
 

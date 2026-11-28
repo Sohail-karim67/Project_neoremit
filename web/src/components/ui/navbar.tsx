@@ -12,6 +12,9 @@ import {
   History,
   MoreHorizontal,
   Settings,
+  Bell,
+  FileText,
+  Clock3,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -30,12 +33,41 @@ const moreLinks = [
   { href: "/reserves", label: "Reserves", icon: ShieldCheck },
   { href: "/insights", label: "Insights", icon: ChartNoAxesCombined },
   { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/receive", label: "Receive", icon: Send },
+  { href: "/recurring", label: "Recurring", icon: Clock3 },
+  { href: "/statements", label: "Statements", icon: FileText },
+  { href: "/settings/limits", label: "Limits", icon: ShieldCheck },
 ];
+
+type UserNotification = {
+  id: string;
+  title: string;
+  message: string;
+  href: string | null;
+  readAt: string | null;
+  createdAt: string;
+};
 
 export function Navbar() {
   const router = useRouter();
+  const isFuji = process.env.NEXT_PUBLIC_CHAIN_ID === "43113";
   const [initials, setInitials] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
+
+  async function loadNotifications() {
+    const response = await fetch("/api/notifications");
+    if (!response.ok) return;
+    const data = await response.json();
+    setNotifications(data.notifications ?? []);
+  }
+
+  useEffect(() => {
+    void loadNotifications();
+    const interval = window.setInterval(() => void loadNotifications(), 30_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -60,6 +92,19 @@ export function Navbar() {
     router.push("/login");
   }
 
+  async function openNotification(notification: UserNotification) {
+    if (!notification.readAt) {
+      await fetch("/api/notifications", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: notification.id }),
+      });
+      setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item));
+    }
+    setNotificationsOpen(false);
+    if (notification.href) router.push(notification.href);
+  }
+
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-white/70 bg-[#f7f9fc]/85 px-4 backdrop-blur-xl">
@@ -76,6 +121,50 @@ export function Navbar() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <span className="hidden rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 sm:inline-flex">
+              {isFuji ? "Avalanche Fuji" : "Local test chain"}
+            </span>
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Notifications"
+                aria-expanded={notificationsOpen}
+                onClick={() => setNotificationsOpen((open) => !open)}
+                className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-600 hover:bg-white"
+              >
+                <Bell className="h-5 w-5" />
+                {notifications.some((item) => !item.readAt) && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-blue-600" />}
+              </button>
+              {notificationsOpen && (
+                <div className="absolute right-0 top-12 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                  <div className="flex items-center justify-between px-2 py-1">
+                    <h2 className="text-sm font-semibold text-slate-900">Notifications</h2>
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-blue-600"
+                      onClick={async () => {
+                        await fetch("/api/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ readAll: true }) });
+                        setNotifications((current) => current.map((item) => ({ ...item, readAt: item.readAt ?? new Date().toISOString() })));
+                      }}
+                    >
+                      Mark all read
+                    </button>
+                  </div>
+                  {notifications.length === 0 ? <p className="px-2 py-5 text-sm text-slate-500">You are all caught up.</p> : (
+                    <ul className="mt-2 max-h-80 overflow-y-auto">
+                      {notifications.slice(0, 8).map((notification) => (
+                        <li key={notification.id}>
+                          <button type="button" onClick={() => void openNotification(notification)} className={`w-full rounded-xl px-2 py-3 text-left hover:bg-slate-50 ${notification.readAt ? "" : "bg-blue-50/60"}`}>
+                            <span className="block text-sm font-semibold text-slate-800">{notification.title}</span>
+                            <span className="mt-1 block text-xs text-slate-500">{notification.message}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </div>
             {initials && (
               <span
                 aria-label="User avatar"
