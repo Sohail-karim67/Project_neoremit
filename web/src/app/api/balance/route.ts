@@ -17,6 +17,35 @@ export async function GET() {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
   try {
+    if (!process.env.MOCK_USDC_ADDRESS || !process.env.ISSUER_PRIVATE_KEY) {
+      const transactions = await prisma.transaction.findMany({
+        where: {
+          userId,
+          status: "COMPLETED",
+        },
+        select: { type: true, amount: true },
+      });
+      let balance = BigInt(0);
+      for (const transaction of transactions) {
+        const amount = BigInt(transaction.amount);
+        if (
+          transaction.type === "DEPOSIT" ||
+          transaction.type === "TRANSFER_IN"
+        ) {
+          balance += amount;
+        } else if (
+          transaction.type === "TRANSFER_OUT" ||
+          transaction.type === "CASHOUT"
+        ) {
+          balance -= amount;
+        }
+      }
+      if (balance < BigInt(0)) balance = BigInt(0);
+      return NextResponse.json({
+        balance: balance.toString(),
+        source: "simulated",
+      });
+    }
     const balance = await getBalance(user.walletAddress as `0x${string}`);
     return NextResponse.json({ balance: balance.toString() });
   } catch (error) {

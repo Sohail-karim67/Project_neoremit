@@ -54,11 +54,18 @@ export async function POST(request: NextRequest) {
       currency as FiatCurrency,
     );
     const reserveRef = `BANK_DEPOSIT:${senderLabel}:${crypto.randomUUID()}`;
-    const txHash = await mintTo(
-      user.walletAddress as `0x${string}`,
-      quote.netUsdcBaseUnits,
-      reserveRef,
-    );
+    const isLiveMintConfigured =
+      Boolean(process.env.MOCK_USDC_ADDRESS) &&
+      /^0x[0-9a-fA-F]{64}$/.test(
+        process.env.ISSUER_PRIVATE_KEY ?? "",
+      );
+    const txHash = isLiveMintConfigured
+      ? await mintTo(
+          user.walletAddress as `0x${string}`,
+          quote.netUsdcBaseUnits,
+          reserveRef,
+        )
+      : null;
 
     await prisma.$transaction([
       prisma.transaction.create({
@@ -88,7 +95,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         txHash,
-        basescanUrl: `https://sepolia.basescan.org/tx/${txHash}`,
+        basescanUrl: txHash
+          ? `https://sepolia.basescan.org/tx/${txHash}`
+          : null,
         amount: quote.netUsdcBaseUnits.toString(),
         fiatAmount: (quote.grossFiatMinor / BigInt(100)).toString(),
         fiatCurrency: currency,

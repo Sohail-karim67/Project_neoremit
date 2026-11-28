@@ -2,7 +2,6 @@
 import React from 'react'
 import { ChevronRight, ArrowLeftRight } from 'lucide-react'
 import { TimelineAnimation } from '@/components/ui/hero-financial-utils/timeline-animation'
-import { EcommerceDash } from '@/components/ui/hero-financial-utils/assets-index'
 import { useMediaQuery } from '@/components/ui/hero-financial-utils/use-media-query'
 import MotionDrawer from '@/components/ui/hero-financial-utils/motion-drawer'
 
@@ -171,15 +170,6 @@ export const HeroFinancial = () => {
       )}
       <div className="relative z-10 text-center pt-24 pb-16 px-4 flex flex-col gap-6">
         <TimelineAnimation
-          animationNum={1}
-          timelineRef={timelineRef}
-          className="bg-white w-fit mx-auto text-black px-1.5 py-1 rounded-full inline-flex items-center gap-2 shadow-lg shadow-blue-500/20 border-2 border-white"
-        >
-          <span className="bg-linear-to-br from-blue-500 to-blue-200 text-white px-2 py-0.5 rounded-full text-xs font-medium uppercase tracking-widest">New</span>
-          <span className="text-sm font-medium">Send money to Pakistan in seconds</span>
-        </TimelineAnimation>
-
-        <TimelineAnimation
           as="h1"
           animationNum={2}
           timelineRef={timelineRef}
@@ -213,26 +203,6 @@ export const HeroFinancial = () => {
           </a>
         </div>
       </div>
-
-      <div className="w-full max-w-7xl mx-auto rounded-xl relative mt-10">
-        <TimelineAnimation
-          animationNum={6}
-          timelineRef={timelineRef}
-          className="rounded-2xl bg-white/50 backdrop-blur-lg p-4"
-        >
-          <TimelineAnimation
-            animationNum={7}
-            as="img"
-            timelineRef={timelineRef}
-            src={EcommerceDash?.src}
-            alt="phoneMockUP"
-            className="w-full relative z-4 rounded-2xl"
-          />
-        </TimelineAnimation>
-      </div>
-      <p className="relative z-10 pb-8 text-sm text-neutral-500">
-        Simulation for hackathon demo. Testnet only.
-      </p>
     </section>
   )
 }
